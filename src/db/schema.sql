@@ -128,3 +128,25 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+
+-- طلبات الدخول عبر تلجرام (رابط البوت + التحقق من /start)
+CREATE TABLE IF NOT EXISTS tg_login_requests (
+  token             TEXT PRIMARY KEY,                 -- 48 حرف hex عشوائي (صالح 10 دقائق، لمرة واحدة)
+  purpose           TEXT    NOT NULL DEFAULT 'login', -- login | link
+  user_id           INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  status            TEXT    NOT NULL DEFAULT 'pending', -- pending | confirmed | consumed
+  telegram_id       TEXT,
+  telegram_username TEXT,
+  telegram_name     TEXT,
+  created_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at        TEXT    NOT NULL,
+  confirmed_at      TEXT,
+  consumed_at       TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tg_req_expires ON tg_login_requests(expires_at);
+
+-- حالة بسيطة مشتركة (مثل آخر update_id تمت معالجته من تلجرام)
+CREATE TABLE IF NOT EXISTS app_state (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

@@ -85,15 +85,10 @@
 
           <div class="tg-box">
             <% if (telegramEnabled) { %>
-              <div class="tg-widget-wrap">
-                <script async src="https://telegram.org/js/telegram-widget.js?22"
-                  data-telegram-login="<%= telegramBotUsername %>"
-                  data-size="large"
-                  data-radius="14"
-                  data-request-access="write"
-                  data-onauth="onTelegramAuth(user)"
-                  data-userpic="false"></script>
-              </div>
+              <button type="button" class="btn btn-tg btn-lg btn-block" id="tg-login-btn">
+                <%- icon('send') %> <span class="btn-label">الدخول عبر تلجرام</span>
+              </button>
+              <%- include('partials/tg-waiting') %>
               <div class="form-error" id="tg-error" role="alert" hidden></div>
             <% } else { %>
               <div class="tg-placeholder">
@@ -104,7 +99,7 @@
 
             <ul class="tg-benefits">
               <li><%- icon('check-circle') %> <span>لا نطلب رقمك ولا كلمة مرور — تلجرام يشاركنا معرف حسابك واسمك فقط.</span></li>
-              <li><%- icon('check-circle') %> <span>نتحقق من التوقيع الرقمي على الخادم قبل إنشاء الجلسة.</span></li>
+              <li><%- icon('check-circle') %> <span>الدخول يتم عبر بوت تلجرام الرسمي، والتأكيد يُتحقق منه على الخادم.</span></li>
               <li><%- icon('check-circle') %> <span>يمكنك ربط رقم جوالك لاحقاً من صفحة حسابك للدخول بأي من الطريقتين.</span></li>
             </ul>
           </div>

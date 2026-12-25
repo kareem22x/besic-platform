@@ -71,6 +71,8 @@ const apiLimiter = makeLimiter(60 * 1000, 240, 'عدد الطلبات كبير،
 const otpRequestLimiter = makeLimiter(10 * 60 * 1000, 30, 'محاولات كثيرة لطلب رمز التحقق، حاول بعد 10 دقائق.');
 const otpVerifyLimiter = makeLimiter(10 * 60 * 1000, 60, 'محاولات تحقق كثيرة، حاول بعد 10 دقائق.');
 const telegramLimiter = makeLimiter(10 * 60 * 1000, 30, 'محاولات كثيرة، حاول بعد قليل.');
+// The browser polls the login status every ~2s for up to 10 minutes.
+const telegramStatusLimiter = makeLimiter(10 * 60 * 1000, 420, 'عدد كبير من الاستعلامات، انتظر قليلاً.');
 
 /**
  * Guard for /api routes: guests may only reach the auth endpoints,
@@ -88,7 +90,7 @@ function apiGuard(req, res, next) {
   }
 
   // Guests may use auth endpoints, the quiz simulator and the planner (results are simply not saved).
-  const guestExact = ['/auth/otp/request', '/auth/otp/verify', '/auth/telegram', '/planner'];
+  const guestExact = ['/auth/otp/request', '/auth/otp/verify', '/auth/telegram/start', '/auth/telegram/status', '/planner'];
   if (guestExact.includes(req.path) || req.path.startsWith('/quiz/')) return next();
 
   return res.status(401).json({ error: 'يجب تسجيل الدخول أولاً.', code: 'AUTH_REQUIRED' });
@@ -118,6 +120,6 @@ function noStore(req, res, next) {
 }
 
 module.exports = {
-  attachContext, sameOrigin, apiLimiter, otpRequestLimiter, otpVerifyLimiter, telegramLimiter,
+  attachContext, sameOrigin, apiLimiter, otpRequestLimiter, otpVerifyLimiter, telegramLimiter, telegramStatusLimiter,
   apiGuard, requireAuth, requireAdmin, requirePageAuth, noStore,
 };

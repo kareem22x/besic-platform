@@ -92,7 +92,7 @@ m = re.search(r'name="csrf-token" content="([^"]+)"', raw)
 csrf = m.group(1) if m else ''
 check('csrf meta present', bool(csrf))
 
-check('meta tg-state for link absent (telegram disabled)', bool(re.search(r'<meta name="tg-state" content=""', raw)), raw[raw.find('tg-state')-30:raw.find('tg-state')+60])
+check('tg-next meta present, old tg-state meta gone', ('name="tg-next"' in raw) and ('tg-state' not in raw))
 
 # 7. reuse code (account page already captured above) -> fails (with session CSRF; replay without CSRF is blocked even earlier)
 st, raw, _ = req('POST', '/api/auth/otp/verify', {'phone': STUDENT, 'code': code, 'name': 'عبدالله القحطاني'}, {'X-CSRF-Token': csrf})

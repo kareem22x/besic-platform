@@ -165,17 +165,14 @@
 
         <% if (!user.telegramId) { %>
           <% if (telegramEnabled) { %>
-            <div class="tg-widget-wrap" style="margin-top:12px">
-              <script async src="https://telegram.org/js/telegram-widget.js?22"
-                data-telegram-login="<%= telegramBotUsername %>"
-                data-size="medium"
-                data-radius="12"
-                data-request-access="write"
-                data-onauth="onTelegramAuth(user)"
-                data-userpic="false"></script>
+            <div class="linked-form">
+              <button type="button" class="btn btn-tg btn-sm" id="tg-link-btn">
+                <%- icon('send') %> <span class="btn-label">ربط حساب تلجرام</span>
+              </button>
+              <%- include('partials/tg-waiting') %>
+              <div class="form-error mt-1" id="tg-link-error" role="alert" hidden></div>
+              <p class="auth-note mt-1">اضغط الزر ثم اضغط «ابدأ» داخل البوت لربط حسابك الحالي بحساب تلجرام — دون إنشاء حساب جديد.</p>
             </div>
-            <div class="form-error mt-1" id="tg-link-error" role="alert" hidden></div>
-            <p class="auth-note mt-1">اضغط زر تلجرام لربط حسابك الحالي بحساب تلجرام — دون إنشاء حساب جديد.</p>
           <% } else { %>
             <p class="auth-note mt-1">ربط تلجرام غير مفعّل حالياً في إعدادات المنصة.</p>
           <% } %>

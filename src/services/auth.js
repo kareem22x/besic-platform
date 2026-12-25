@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const config = require('../config');
 const { db } = require('../db');
-const { sha256, safeEqual, randomToken } = require('../utils/helpers');
+const { sha256, randomToken } = require('../utils/helpers');
 
 /** Hash an OTP bound to phone + purpose so a leaked DB row cannot be replayed elsewhere. */
 function hashOtp(phone, purpose, code) {
@@ -48,49 +48,6 @@ function destroySession(req, res) {
   res.clearCookie(config.sessionCookie, { path: '/' });
 }
 
-/**
- * Verify data received from the Telegram Login Widget.
- * https://core.telegram.org/widgets/login#checking-authorization
- */
-function verifyTelegramAuth(payload, botToken, maxAgeSeconds = 86400) {
-  if (!payload || typeof payload !== 'object') return { ok: false, error: 'invalid' };
-  const hash = payload.hash;
-  if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) return { ok: false, error: 'invalid_hash' };
-
-  // Only the fields Telegram actually signs are used, so extra client-sent keys cannot interfere.
-  const signedKeys = ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date'];
-  const fields = {};
-  for (const key of signedKeys) {
-    if (payload[key] !== undefined && payload[key] !== null && payload[key] !== '') fields[key] = String(payload[key]);
-  }
-  if (!fields.id || !fields.auth_date) return { ok: false, error: 'missing_fields' };
-  if (!/^\d{1,20}$/.test(fields.id)) return { ok: false, error: 'invalid_id' };
-
-  const dataCheckString = Object.keys(fields)
-    .sort()
-    .map((k) => `${k}=${fields[k]}`)
-    .join('\n');
-  const secretKey = crypto.createHash('sha256').update(botToken).digest();
-  const computed = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-  if (!safeEqual(computed, hash.toLowerCase())) return { ok: false, error: 'bad_signature' };
-
-  const authDate = Number(fields.auth_date);
-  if (!Number.isFinite(authDate)) return { ok: false, error: 'bad_auth_date' };
-  const age = Math.floor(Date.now() / 1000) - authDate;
-  if (age > maxAgeSeconds || age < -300) return { ok: false, error: 'expired' };
-
-  return {
-    ok: true,
-    user: {
-      id: fields.id,
-      firstName: fields.first_name || '',
-      lastName: fields.last_name || '',
-      username: fields.username || '',
-      photoUrl: fields.photo_url || '',
-    },
-  };
-}
-
 function isAdminRow(row) {
   if (!row) return false;
   if (row.phone && config.adminPhones.includes(row.phone)) return true;
@@ -125,4 +82,4 @@ function canAccessLesson(user, lesson) {
   return Boolean(user && user.isPaid);
 }
 
-module.exports = { hashOtp, createSession, destroySession, verifyTelegramAuth, decorateUser, canAccessLesson, isAdminRow };
+module.exports = { hashOtp, createSession, destroySession, decorateUser, canAccessLesson, isAdminRow };

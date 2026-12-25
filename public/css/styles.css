@@ -1564,6 +1564,20 @@ h1 { font-weight: 900; }
 .tg-benefits { display: grid; gap: 10px; }
 .tg-benefits li { display: flex; align-items: flex-start; gap: 9px; font-size: 0.88rem; font-weight: 600; color: var(--text-2); }
 .tg-benefits .icon { color: var(--success); margin-top: 4px; width: 18px; height: 18px; }
+
+.btn-tg { background: #229ED9; color: #fff; box-shadow: var(--shadow-sm); }
+.btn-tg:hover { background: #1C8BC0; box-shadow: var(--shadow-md); }
+.tg-steps { display: grid; gap: 12px; padding: 16px 18px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.tg-waiting-head { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; font-weight: 800; color: var(--text); }
+.tg-spinner {
+  width: 20px; height: 20px; border-radius: 50%; flex: none;
+  border: 3px solid rgba(34, 158, 217, 0.25); border-top-color: #229ED9;
+  animation: tg-spin 0.9s linear infinite;
+}
+@keyframes tg-spin { to { transform: rotate(360deg); } }
+.tg-instructions { display: grid; gap: 6px; margin: 0; padding-inline-start: 22px; list-style: arabic-indic; font-size: 0.86rem; font-weight: 600; color: var(--text-2); line-height: 1.9; }
+.tg-waiting-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .tg-spinner { animation: none; } }
 .auth-note { font-size: 0.8rem; font-weight: 600; color: var(--text-3); line-height: 1.8; }
 .auth-security { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; font-size: 0.78rem; font-weight: 700; color: var(--text-3); }
 .auth-security .icon { color: var(--success); }

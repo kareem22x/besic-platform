@@ -25,24 +25,94 @@
   }
 
   /* ============================================================
-     رد نداء Telegram Login Widget (تسجيل الدخول أو الربط)
-     التوقيع يُتحقق منه على الخادم، و state يُطابق كوكي httpOnly
+     الدخول عبر تلجرام (رابط البوت: t.me/<bot>?start=<token>)
+     ينشئ الخادم طلباً، يُفتح تلجرام، ثم نستعلم عن الحالة حتى التأكيد
      ============================================================ */
-  window.onTelegramAuth = async function (user) {
-    var state = B.getMeta('tg-state');
-    var next = B.getMeta('tg-next') || '/account';
-    var errEl = document.getElementById('tg-error') || document.getElementById('tg-link-error');
-    hideError(errEl);
-    try {
-      var payload = Object.assign({}, user, { state: state, next: next });
-      var data = await B.api('/api/auth/telegram', { method: 'POST', body: payload });
-      B.toast('تم التحقق من حساب تلجرام بنجاح.', 'success');
-      window.location.href = data.redirect || '/account';
-    } catch (err) {
-      if (errEl) showError(errEl, err.message);
-      else B.toast(err.message, 'error');
+  var tgBtn = document.getElementById('tg-login-btn') || document.getElementById('tg-link-btn');
+  if (tgBtn) {
+    var tgErr = document.getElementById('tg-error') || document.getElementById('tg-link-error');
+    var tgWaiting = document.getElementById('tg-waiting');
+    var tgOpen = document.getElementById('tg-open-link');
+    var tgCancel = document.getElementById('tg-cancel-btn');
+    var tgNext = B.getMeta('tg-next') || '/account';
+    var tgToken = null;
+    var tgDeadline = 0;
+    var tgTimer = null;
+    var tgBusy = false;
+    var tgPollMs = 2000;
+
+    function tgStop() {
+      if (tgTimer) clearInterval(tgTimer);
+      tgTimer = null;
+      tgToken = null;
+      tgBusy = false;
+      if (tgWaiting) tgWaiting.hidden = true;
+      tgBtn.hidden = false;
     }
-  };
+
+    async function tgPoll() {
+      if (!tgToken || tgBusy) return;
+      if (Date.now() > tgDeadline) {
+        tgStop();
+        showError(tgErr, 'انتهت صلاحية الرابط (10 دقائق). اضغط الزر لإعادة المحاولة.');
+        return;
+      }
+      tgBusy = true;
+      try {
+        var data = await B.api('/api/auth/telegram/status', { method: 'POST', body: { token: tgToken, next: tgNext } });
+        tgBusy = false;
+        if (data.status === 'pending') return;
+
+        tgStop();
+        if (data.linked) {
+          B.toast('تم ربط حساب تلجرام بحسابك بنجاح.', 'success');
+          window.location.href = data.redirect || '/account?linked=telegram';
+        } else {
+          B.toast('تم تسجيل الدخول عبر تلجرام بنجاح.', 'success');
+          window.location.href = data.redirect || tgNext || '/account';
+        }
+      } catch (err) {
+        tgBusy = false;
+        if (err.code === 'TG_EXPIRED' || err.code === 'TG_USED') {
+          tgStop();
+          showError(tgErr, err.message);
+        }
+        // Any other failure (network hiccup / 5xx) → keep polling until the deadline.
+      }
+    }
+
+    tgBtn.addEventListener('click', async function () {
+      hideError(tgErr);
+      B.setLoading(tgBtn, true);
+      try {
+        var data = await B.api('/api/auth/telegram/start', { method: 'POST', body: {} });
+        tgToken = data.token;
+        tgDeadline = Date.now() + (data.expiresIn || 600) * 1000;
+        tgBtn.hidden = true;
+        if (tgWaiting) tgWaiting.hidden = false;
+        if (tgOpen) tgOpen.href = data.url;
+        if (tgCancel) tgCancel.focus();
+        try {
+          window.open(data.url, '_blank', 'noopener');
+        } catch (e) {}
+        if (tgTimer) clearInterval(tgTimer);
+        tgTimer = setInterval(tgPoll, tgPollMs);
+        tgPoll();
+      } catch (err) {
+        showError(tgErr, err.message);
+      } finally {
+        B.setLoading(tgBtn, false);
+      }
+    });
+
+    if (tgCancel) {
+      tgCancel.addEventListener('click', function () {
+        tgStop();
+        hideError(tgErr);
+        tgBtn.focus();
+      });
+    }
+  }
 
   /* ============================================================
      تسجيل الدخول برقم الجوال السعودي + رمز التحقق

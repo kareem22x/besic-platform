@@ -2,11 +2,37 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// Isolated throwaway database + no network polling for unit tests.
+const TMP_DB = path.join(os.tmpdir(), `besic-unit-${process.pid}.db`);
+process.env.DB_FILE = TMP_DB;
+process.env.TELEGRAM_BOT_TOKEN = '123456:TEST-token-for-unit-tests';
+process.env.TELEGRAM_BOT_USERNAME = 'besic_unit_bot';
+process.env.TELEGRAM_POLL = '0';
 
 const { normalizeSaudiPhone, formatPhone, maskPhone } = require('../src/utils/phone');
 const { isValidName, safeNext, safeEqual, sha256 } = require('../src/utils/helpers');
-const { verifyTelegramAuth, hashOtp } = require('../src/services/auth');
+const { hashOtp } = require('../src/services/auth');
+const telegram = require('../src/services/telegram');
+const { db } = require('../src/db');
+
+test.after(() => {
+  try {
+    db.close();
+  } catch (_) {
+    /* ignore */
+  }
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      fs.unlinkSync(TMP_DB + suffix);
+    } catch (_) {
+      /* ignore */
+    }
+  }
+});
 
 /* ---------- Saudi phone normalization ---------- */
 test('normalizes all common Saudi mobile formats to E.164', () => {
@@ -56,72 +82,102 @@ test('safeEqual and sha256 behave as expected', () => {
   assert.equal(sha256('x').length, 64);
 });
 
-/* ---------- Telegram Login Widget verification ---------- */
-const BOT_TOKEN = '123456:TEST-token-for-unit-tests';
-
-function signTelegram(fields, token = BOT_TOKEN) {
-  const dataCheckString = Object.keys(fields)
-    .sort()
-    .map((k) => `${k}=${fields[k]}`)
-    .join('\n');
-  const secretKey = crypto.createHash('sha256').update(token).digest();
-  const hash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-  return { ...fields, hash };
-}
-
-function telegramPayload(overrides = {}) {
+/* ---------- Telegram bot deep-link flow ---------- */
+function startUpdate(token, from = {}) {
+  const user = { id: 987654321, first_name: 'عبدالله', last_name: 'القحطاني', username: 'abdullah_test', ...from };
   return {
-    id: 987654321,
-    first_name: 'عبدالله',
-    last_name: 'القحطاني',
-    username: 'abdullah_test',
-    auth_date: Math.floor(Date.now() / 1000),
-    ...overrides,
+    update_id: 1,
+    message: {
+      message_id: 10,
+      chat: { id: user.id, type: 'private' },
+      from: user,
+      text: `/start${token ? ' ' + token : ''}`,
+    },
   };
 }
 
-test('accepts a correctly signed Telegram payload', () => {
-  const payload = signTelegram(telegramPayload());
-  const res = verifyTelegramAuth(payload, BOT_TOKEN, 86400);
-  assert.equal(res.ok, true);
-  assert.equal(res.user.id, '987654321');
-  assert.equal(res.user.username, 'abdullah_test');
-  assert.equal(res.user.firstName, 'عبدالله');
+test('telegram login is disabled when polling is off (never touches the network)', async () => {
+  assert.equal(telegram.enabled(), false);
+  const res = await telegram.pollOnce();
+  assert.equal(res.polled, false);
 });
 
-test('rejects tampered Telegram payloads (signature mismatch)', () => {
-  const payload = signTelegram(telegramPayload());
-  const res = verifyTelegramAuth({ ...payload, id: 111111111 }, BOT_TOKEN, 86400);
-  assert.equal(res.ok, false);
-  assert.equal(res.error, 'bad_signature');
+test('createLoginRequest issues a 48-hex single-use token with a t.me deep link', () => {
+  const req = telegram.createLoginRequest(null);
+  assert.match(req.token, /^[a-f0-9]{48}$/);
+  assert.equal(req.purpose, 'login');
+  assert.equal(req.url, `https://t.me/besic_unit_bot?start=${req.token}`);
+  assert.ok(req.expiresIn > 0);
+  const row = telegram.getRequest(req.token);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.user_id, null);
 });
 
-test('rejects payload signed with a different bot token', () => {
-  const payload = signTelegram(telegramPayload(), '999:OTHER-bot-token');
-  const res = verifyTelegramAuth(payload, BOT_TOKEN, 86400);
-  assert.equal(res.ok, false);
-  assert.equal(res.error, 'bad_signature');
+test('a /start <token> message confirms the login request exactly once', async () => {
+  const req = telegram.createLoginRequest(null);
+  const replies = [];
+  const reply = async (chatId, text) => replies.push({ chatId, text });
+
+  const res = await telegram.processUpdate(startUpdate(req.token), reply);
+  assert.equal(res.action, 'confirmed');
+  assert.equal(replies.length, 1);
+  assert.match(replies[0].text, /تم تسجيل الدخول/);
+
+  const row = telegram.getRequest(req.token);
+  assert.equal(row.status, 'confirmed');
+  assert.equal(row.telegram_id, '987654321');
+  assert.equal(row.telegram_username, 'abdullah_test');
+  assert.equal(row.telegram_name, 'عبدالله القحطاني');
+
+  // Telegram may re-deliver the same update — it must not confirm/reply twice.
+  const again = await telegram.processUpdate(startUpdate(req.token), reply);
+  assert.equal(again.action, 'already');
+  assert.equal(replies.length, 1);
 });
 
-test('rejects expired Telegram auth_date', () => {
-  const old = Math.floor(Date.now() / 1000) - 2 * 86400;
-  const payload = signTelegram(telegramPayload({ auth_date: old }));
-  const res = verifyTelegramAuth(payload, BOT_TOKEN, 86400);
-  assert.equal(res.ok, false);
-  assert.equal(res.error, 'expired');
+test('link requests are tagged as link and reply accordingly', async () => {
+  const info = db.prepare("INSERT INTO users (name) VALUES ('طالب اختبار')").run();
+  const req = telegram.createLoginRequest(Number(info.lastInsertRowid));
+  assert.equal(req.purpose, 'link');
+  assert.equal(telegram.getRequest(req.token).user_id, Number(info.lastInsertRowid));
+
+  const replies = [];
+  const res = await telegram.processUpdate(startUpdate(req.token, { id: 555, username: 'linker' }), async (c, t) => replies.push(t));
+  assert.equal(res.action, 'confirmed');
+  assert.match(replies[0], /ربط حساب تلجرام/);
 });
 
-test('ignores extra unsigned fields (state/next) sent by the browser', () => {
-  const payload = { ...signTelegram(telegramPayload()), state: 'abc', next: '/pricing' };
-  const res = verifyTelegramAuth(payload, BOT_TOKEN, 86400);
-  assert.equal(res.ok, true);
+test('unknown tokens stay silent (another instance may own them)', async () => {
+  const replies = [];
+  const res = await telegram.processUpdate(startUpdate('a'.repeat(48)), async (c, t) => replies.push(t));
+  assert.equal(res.action, 'missing');
+  assert.equal(replies.length, 0);
 });
 
-test('rejects missing or malformed hash and id', () => {
-  assert.equal(verifyTelegramAuth({ ...telegramPayload(), hash: 'zz' }, BOT_TOKEN).ok, false);
-  assert.equal(verifyTelegramAuth({ ...telegramPayload() }, BOT_TOKEN).ok, false);
-  const badId = signTelegram(telegramPayload({ id: 'abc' }));
-  assert.equal(verifyTelegramAuth(badId, BOT_TOKEN).error, 'invalid_id');
+test('expired requests are rejected without confirming', async () => {
+  const req = telegram.createLoginRequest(null);
+  db.prepare("UPDATE tg_login_requests SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token = ?").run(req.token);
+  const replies = [];
+  const res = await telegram.processUpdate(startUpdate(req.token), async (c, t) => replies.push(t));
+  assert.equal(res.action, 'expired');
+  assert.equal(telegram.getRequest(req.token).status, 'pending');
+  assert.match(replies[0], /انتهت صلاحية/);
+});
+
+test('bare /start and malformed payloads get helpful replies; other messages are ignored', async () => {
+  const replies = [];
+  const reply = async (c, t) => replies.push(t);
+
+  assert.equal((await telegram.processUpdate(startUpdate(''), reply)).action, 'welcome');
+  assert.match(replies[0], /أهلاً بك/);
+
+  assert.equal((await telegram.processUpdate(startUpdate('not-a-valid-token!'), reply)).action, 'invalid');
+  assert.match(replies[1], /غير صالح/);
+
+  const other = { update_id: 2, message: { chat: { id: 1 }, from: { id: 1 }, text: 'مرحبا' } };
+  assert.equal((await telegram.processUpdate(other, reply)).handled, false);
+  assert.equal((await telegram.processUpdate({}, reply)).handled, false);
+  assert.equal(replies.length, 2);
 });
 
 /* ---------- OTP hashing ---------- */

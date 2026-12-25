@@ -95,10 +95,17 @@ const config = {
   telegram: {
     botToken: telegramBotToken,
     botUsername: telegramBotUsername,
-    enabled: Boolean(telegramBotToken && telegramBotUsername),
-    maxAgeSeconds: 86400,
-    stateCookie: 'besic_tg_state',
-    stateMaxAgeMs: 10 * 60 * 1000,
+    // Overridable so tests can point at a local mock of the Bot API.
+    apiBase: (process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/+$/, ''),
+    // Login via bot deep link relies on getUpdates polling; disable on instances that must not
+    // consume the bot's updates (only one backend per bot should poll).
+    polling: process.env.TELEGRAM_POLL !== '0',
+    minPollIntervalMs: Number(process.env.TELEGRAM_POLL_INTERVAL_MS || 1200),
+    // How long an update for an unknown token is held before it is treated as a stale link.
+    unknownGraceMs: Number(process.env.TELEGRAM_UNKNOWN_GRACE_MS || 12000),
+    // Bot is usable for login only when it is configured and allowed to poll updates.
+    enabled: Boolean(telegramBotToken && telegramBotUsername) && process.env.TELEGRAM_POLL !== '0',
+    configured: Boolean(telegramBotToken && telegramBotUsername),
   },
 
   adminPhones: (process.env.ADMIN_PHONES || '')

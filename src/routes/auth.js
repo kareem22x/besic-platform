@@ -5,10 +5,11 @@ const crypto = require('crypto');
 const config = require('../config');
 const { db, isUniqueViolation } = require('../db');
 const { normalizeSaudiPhone, formatPhone, maskPhone, toLatinDigits } = require('../utils/phone');
-const { hashOtp, createSession, destroySession, verifyTelegramAuth, decorateUser } = require('../services/auth');
+const { hashOtp, createSession, destroySession, decorateUser } = require('../services/auth');
 const { sendOtpSms } = require('../services/sms');
+const telegram = require('../services/telegram');
 const { isValidName, cleanName, safeEqual, safeNext } = require('../utils/helpers');
-const { otpRequestLimiter, otpVerifyLimiter, telegramLimiter } = require('../middleware/security');
+const { otpRequestLimiter, otpVerifyLimiter, telegramLimiter, telegramStatusLimiter } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -193,60 +194,114 @@ router.post('/otp/verify', otpVerifyLimiter, (req, res) => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  Telegram Login Widget callback (verified server-side)              */
+/*  Telegram login via bot deep link (t.me/<bot>?start=<token>)        */
 /* ------------------------------------------------------------------ */
-router.post('/telegram', telegramLimiter, (req, res) => {
-  if (!config.telegram.enabled) {
+router.post('/telegram/start', telegramLimiter, (req, res) => {
+  if (!telegram.enabled()) {
     return res.status(503).json({ error: 'تسجيل الدخول عبر تلجرام غير مفعّل حالياً.' });
   }
-
-  const body = req.body || {};
-  const cookieValue = String(req.cookies[config.telegram.stateCookie] || '');
-  const sep = cookieValue.indexOf(':');
-  const purpose = sep >= 0 ? cookieValue.slice(0, sep) : '';
-  const stateToken = sep >= 0 ? cookieValue.slice(sep + 1) : '';
-
-  if (!stateToken || typeof body.state !== 'string' || !safeEqual(body.state, stateToken)) {
-    return res.status(400).json({ error: 'انتهت صلاحية جلسة الربط. أعد تحميل الصفحة وحاول مجدداً.', code: 'TG_STATE' });
-  }
-  res.clearCookie(config.telegram.stateCookie, { path: '/' });
-
-  const verified = verifyTelegramAuth(body, config.telegram.botToken, config.telegram.maxAgeSeconds);
-  if (!verified.ok) {
-    return res.status(400).json({ error: 'تعذر التحقق من حساب تلجرام. حاول مرة أخرى.', code: 'TG_INVALID' });
+  if (req.user && req.user.telegramId) {
+    return res.status(400).json({ error: 'حسابك مربوط بحساب تلجرام بالفعل.' });
   }
 
-  const tg = verified.user;
-  const displayName = cleanName(`${tg.firstName} ${tg.lastName}`.trim() || tg.username || 'طالب تلجرام');
-  const nowIso = new Date().toISOString();
+  const request = telegram.createLoginRequest(req.user ? req.user.id : null);
+  return res.json({
+    ok: true,
+    token: request.token,
+    url: request.url,
+    purpose: request.purpose,
+    expiresIn: request.expiresIn,
+  });
+});
 
+router.post('/telegram/status', telegramStatusLimiter, async (req, res, next) => {
   try {
-    /* ---- Link Telegram to the signed-in account ---- */
-    if (req.user && purpose === 'link') {
-      const owner = db.prepare('SELECT id FROM users WHERE telegram_id = ?').get(tg.id);
-      if (owner && owner.id !== req.user.id) {
-        return res.status(409).json({ error: 'حساب تلجرام هذا مرتبط بحساب آخر.' });
+    if (!telegram.enabled()) {
+      return res.status(503).json({ error: 'تسجيل الدخول عبر تلجرام غير مفعّل حالياً.' });
+    }
+
+    const token = String(req.body.token || '');
+    if (!/^[a-f0-9]{48}$/.test(token)) {
+      return res.status(400).json({ error: 'طلب غير صالح.' });
+    }
+
+    // Pull fresh updates from Telegram so a /start <token> message confirms the request.
+    await telegram.pollOnce();
+
+    const request = telegram.getRequest(token);
+    if (!request) {
+      return res.status(404).json({ error: 'انتهت صلاحية طلب الدخول. اضغط للبدء من جديد.', code: 'TG_EXPIRED' });
+    }
+    if (request.status === 'pending') {
+      if (new Date(request.expires_at).getTime() <= Date.now()) {
+        return res.status(410).json({ error: 'انتهت صلاحية الرابط (10 دقائق). اضغط للبدء من جديد.', code: 'TG_EXPIRED' });
       }
-      db.prepare('UPDATE users SET telegram_id = ?, telegram_username = ?, telegram_name = ? WHERE id = ?').run(
-        tg.id,
-        tg.username || null,
-        displayName,
-        req.user.id
-      );
+      return res.json({ ok: true, status: 'pending' });
+    }
+    if (request.status === 'consumed') {
+      return res.status(409).json({ error: 'تم استخدام هذا الرابط بالفعل. أعد المحاولة.', code: 'TG_USED' });
+    }
+
+    // A link request may only be consumed by the account that created it.
+    if (request.purpose === 'link') {
+      if (!req.user) {
+        return res.status(401).json({ error: 'انتهت جلستك. سجّل الدخول ثم أعد ربط تلجرام.', code: 'AUTH_REQUIRED' });
+      }
+      if (request.user_id && request.user_id !== req.user.id) {
+        return res.status(403).json({ error: 'هذا الطلب يخص حساباً آخر.' });
+      }
+    }
+
+    // Confirmed → consume atomically so the token works exactly once.
+    const consumed = db
+      .prepare("UPDATE tg_login_requests SET status = 'consumed', consumed_at = ? WHERE token = ? AND status = 'confirmed'")
+      .run(new Date().toISOString(), token);
+    if (consumed.changes !== 1) {
+      return res.status(409).json({ error: 'تم استخدام هذا الرابط بالفعل. أعد المحاولة.', code: 'TG_USED' });
+    }
+
+    const tg = { id: request.telegram_id, username: request.telegram_username, name: request.telegram_name };
+    const nowIso = new Date().toISOString();
+
+    /* ---- Link Telegram to the signed-in account ---- */
+    if (request.purpose === 'link') {
+      if (!req.user) {
+        return res.status(401).json({ error: 'انتهت جلستك. سجّل الدخول ثم أعد ربط تلجرام.', code: 'AUTH_REQUIRED' });
+      }
+      try {
+        const owner = db.prepare('SELECT id FROM users WHERE telegram_id = ?').get(tg.id);
+        if (owner && owner.id !== req.user.id) {
+          return res.status(409).json({ error: 'حساب تلجرام هذا مرتبط بحساب آخر.' });
+        }
+        db.prepare('UPDATE users SET telegram_id = ?, telegram_username = ?, telegram_name = ? WHERE id = ?').run(
+          tg.id,
+          tg.username || null,
+          tg.name,
+          req.user.id
+        );
+      } catch (err) {
+        if (isUniqueViolation(err)) return res.status(409).json({ error: 'حساب تلجرام هذا مرتبط بحساب آخر.' });
+        throw err;
+      }
       return res.json({ ok: true, linked: true, user: publicUser(getFreshUser(req.user.id)), redirect: '/account?linked=telegram' });
     }
 
     /* ---- Login / sign-up with Telegram ---- */
     let user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(tg.id);
     if (!user) {
-      const info = db
-        .prepare('INSERT INTO users (name, telegram_id, telegram_username, telegram_name, last_login_at) VALUES (?, ?, ?, ?, ?)')
-        .run(displayName, tg.id, tg.username || null, displayName, nowIso);
-      user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+      try {
+        const info = db
+          .prepare('INSERT INTO users (name, telegram_id, telegram_username, telegram_name, last_login_at) VALUES (?, ?, ?, ?, ?)')
+          .run(tg.name, tg.id, tg.username || null, tg.name, nowIso);
+        user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+        user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(tg.id);
+      }
     } else {
       db.prepare('UPDATE users SET telegram_username = ?, telegram_name = ?, last_login_at = ? WHERE id = ?').run(
         tg.username || null,
-        displayName,
+        tg.name,
         nowIso,
         user.id
       );
@@ -254,12 +309,9 @@ router.post('/telegram', telegramLimiter, (req, res) => {
 
     if (req.user) destroySession(req, res);
     createSession(user.id, req, res);
-    return res.json({ ok: true, user: publicUser(getFreshUser(user.id)), redirect: safeNext(body.next, '/account') });
+    return res.json({ ok: true, user: publicUser(getFreshUser(user.id)), redirect: safeNext(req.body.next, '/account') });
   } catch (err) {
-    if (isUniqueViolation(err)) {
-      return res.status(409).json({ error: 'تعارض في الحساب، حاول مرة أخرى.' });
-    }
-    throw err;
+    return next(err);
   }
 });
 

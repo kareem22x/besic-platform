@@ -15,6 +15,8 @@ const server = app.listen(config.port, config.host, () => {
   }
   if (!config.telegram.enabled) {
     console.log('   تلجرام: غير مفعّل — أضف TELEGRAM_BOT_TOKEN و TELEGRAM_BOT_USERNAME في ملف .env');
+  } else {
+    console.log(`   تلجرام: مفعّل عبر @${config.telegram.botUsername} (رابط البوت + getUpdates)`);
   }
 });
 

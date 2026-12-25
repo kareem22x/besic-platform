@@ -119,6 +119,7 @@ function cleanupExpired() {
   const now = new Date().toISOString();
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
   db.prepare('DELETE FROM otp_codes WHERE created_at <= ?').run(new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+  db.prepare('DELETE FROM tg_login_requests WHERE expires_at <= ?').run(new Date(Date.now() - 24 * 3600 * 1000).toISOString());
 }
 
 seedIfEmpty();

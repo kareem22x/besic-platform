@@ -5,7 +5,7 @@ const config = require('../config');
 const { db, SUBJECTS } = require('../db');
 const { canAccessLesson, destroySession } = require('../services/auth');
 const { requirePageAuth, noStore } = require('../middleware/security');
-const { randomToken, safeNext, safeEqual } = require('../utils/helpers');
+const { safeNext, safeEqual } = require('../utils/helpers');
 const { maskPhone } = require('../utils/phone');
 
 const router = express.Router();
@@ -45,18 +45,6 @@ function decorateLessons(rows, user) {
     completed: done.has(l.id),
     locked: !canAccessLesson(user, l),
   }));
-}
-
-function setTelegramStateCookie(res, purpose) {
-  const token = randomToken(16);
-  res.cookie(config.telegram.stateCookie, `${purpose}:${token}`, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.secureCookies,
-    maxAge: config.telegram.stateMaxAgeMs,
-    path: '/',
-  });
-  return token;
 }
 
 /* ------------------------------------------------------------------ */
@@ -203,15 +191,11 @@ router.get('/login', noStore, (req, res) => {
   const next = safeNext(req.query.next, '/account');
   if (req.user) return res.redirect(next);
 
-  let tgState = '';
-  if (config.telegram.enabled) tgState = setTelegramStateCookie(res, 'login');
-
   res.render('login', {
     page: 'login',
     title: 'تسجيل الدخول | خلك بيسك',
     description: 'سجّل الدخول برقم جوالك السعودي عبر رمز التحقق أو بحساب تلجرام.',
     next,
-    tgState,
   });
 });
 
@@ -240,9 +224,6 @@ router.get('/account', noStore, requirePageAuth, (req, res) => {
   );
   const savedPlans = db.prepare('SELECT days, hours, created_at FROM study_plans WHERE user_id = ? ORDER BY id DESC LIMIT 3').all(userId);
 
-  let tgState = '';
-  if (config.telegram.enabled && !req.user.telegramId) tgState = setTelegramStateCookie(res, 'link');
-
   res.render('account', {
     page: 'account',
     title: 'حسابي | خلك بيسك',
@@ -254,7 +235,6 @@ router.get('/account', noStore, requirePageAuth, (req, res) => {
     planInfo,
     savedPlans,
     progress: getProgress(userId),
-    tgState,
     linked: ['telegram', 'phone'].includes(req.query.linked) ? req.query.linked : '',
     maskedPhone: maskPhone(req.user.phone),
   });
