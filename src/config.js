@@ -5,6 +5,10 @@ const path = require('path');
 const crypto = require('crypto');
 const { normalizeSaudiPhone } = require('./utils/phone');
 
+// Captured before dotenv loads so values coming from .env don't count as "set by the platform".
+const explicitHost = process.env.HOST;
+const injectedPort = process.env.PORT;
+
 require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
 
 const ROOT = path.resolve(__dirname, '..');
@@ -56,7 +60,8 @@ const config = {
   isVercel,
   dataDir,
   port: Number(process.env.PORT) || 3000,
-  host: process.env.HOST || '127.0.0.1',
+  // Hosting platforms inject PORT and expect the app on all interfaces; locally stay loopback-only.
+  host: explicitHost || (injectedPort ? '0.0.0.0' : process.env.HOST || '127.0.0.1'),
   dbFile: process.env.DB_FILE ? path.resolve(ROOT, process.env.DB_FILE) : path.join(dataDir, 'besic.db'),
 
   sessionSecret,
