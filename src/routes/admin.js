@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { db } = require('../db');
+const { db, transaction } = require('../db');
 const { requireAdmin } = require('../middleware/security');
 
 const router = express.Router();
@@ -35,7 +35,7 @@ router.post('/orders/:id', requireAdmin, (req, res) => {
 
   const expiresAt = new Date(Date.now() + PLAN_DURATION_DAYS * 24 * 3600 * 1000).toISOString();
 
-  const approve = db.transaction(() => {
+  const approve = transaction(() => {
     const changed = db
       .prepare("UPDATE orders SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE id = ? AND status = 'pending'")
       .run(nowIso, req.user.id, id);

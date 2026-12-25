@@ -3,7 +3,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const config = require('../config');
-const { db } = require('../db');
+const { db, isUniqueViolation } = require('../db');
 const { normalizeSaudiPhone, formatPhone, maskPhone, toLatinDigits } = require('../utils/phone');
 const { hashOtp, createSession, destroySession, verifyTelegramAuth, decorateUser } = require('../services/auth');
 const { sendOtpSms } = require('../services/sms');
@@ -162,7 +162,7 @@ router.post('/otp/verify', otpVerifyLimiter, (req, res) => {
     try {
       db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(phone, req.user.id);
     } catch (err) {
-      if (String(err.code).startsWith('SQLITE_CONSTRAINT')) {
+      if (isUniqueViolation(err)) {
         return res.status(409).json({ error: 'هذا الرقم مرتبط بحساب آخر.' });
       }
       throw err;
@@ -179,7 +179,7 @@ router.post('/otp/verify', otpVerifyLimiter, (req, res) => {
         .run(cleanName(req.body.name), phone, nowIso);
       user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
     } catch (err) {
-      if (!String(err.code).startsWith('SQLITE_CONSTRAINT')) throw err;
+      if (!isUniqueViolation(err)) throw err;
       user = db.prepare('SELECT * FROM users WHERE phone = ?').get(phone);
     }
   } else {
@@ -256,7 +256,7 @@ router.post('/telegram', telegramLimiter, (req, res) => {
     createSession(user.id, req, res);
     return res.json({ ok: true, user: publicUser(getFreshUser(user.id)), redirect: safeNext(body.next, '/account') });
   } catch (err) {
-    if (String(err.code).startsWith('SQLITE_CONSTRAINT')) {
+    if (isUniqueViolation(err)) {
       return res.status(409).json({ error: 'تعارض في الحساب، حاول مرة أخرى.' });
     }
     throw err;

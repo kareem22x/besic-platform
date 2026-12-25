@@ -11,3 +11,5 @@ npm-debug.log*
 test/__pycache__/
 .DS_Store
 Thumbs.db
+
+.vercel
