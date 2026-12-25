@@ -1,0 +1,27 @@
+<article class="lesson-card">
+  <div class="lesson-card-top">
+    <span class="lesson-icon"><%- icon(l.icon) %></span>
+    <% if (l.completed) { %>
+      <span class="badge badge-success"><%- icon('check', 'icon icon-sm') %> مكتمل</span>
+    <% } else if (l.locked) { %>
+      <span class="badge"><%- icon('lock', 'icon icon-sm') %> ضمن الباقة</span>
+    <% } else { %>
+      <span class="badge badge-gold"><%= l.subject_label %></span>
+    <% } %>
+  </div>
+  <h3><%= l.title %></h3>
+  <p class="lesson-card-meta"><%= l.teacher %> · <%= l.lessons_count %> درس · <%= l.duration %></p>
+  <div class="lesson-card-foot">
+    <div class="lesson-progress">
+      <div class="progress-track">
+        <div class="progress-fill <%= l.completed ? 'is-done' : '' %>" style="width: <%= l.completed ? 100 : 0 %>%"></div>
+      </div>
+      <span><%= l.completed ? '100%' : (l.locked ? 'مقفل' : 'مجاني') %></span>
+    </div>
+    <% if (l.locked) { %>
+      <a href="/pricing" class="btn btn-outline btn-sm btn-block"><%- icon('lock', 'icon icon-sm') %> ترقية الباقة</a>
+    <% } else { %>
+      <a href="/courses/<%= l.slug %>" class="btn btn-primary btn-sm btn-block"><%- icon('book', 'icon icon-sm') %> <%= l.completed ? 'مراجعة الدرس' : 'فتح الشرح التفاعلي' %></a>
+    <% } %>
+  </div>
+</article>

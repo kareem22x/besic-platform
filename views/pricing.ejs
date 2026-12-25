@@ -1,0 +1,131 @@
+<%- include('partials/head') %>
+<body data-page="pricing" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">الباقات</span>
+      </nav>
+      <span class="eyebrow">باقات الاشتراك</span>
+      <h1>اختر الباقة المناسبة لهدفك</h1>
+      <p>دفع مرة واحدة للفصل كامل مع وصول فوري لجميع الشروحات والتحديثات. كل الباقات تشمل المحاكي وخطة المذاكرة.</p>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="container">
+      <% if (user && user.isPaid) { %>
+        <div class="form-success mb-3">
+          <%- icon('check-circle') %>
+          <span>أنت مشترك حالياً في <b><%= plans.find(function (p) { return p.code === user.effectivePlan; })?.name || 'باقة مدفوعة' %></b> — فعّالة حتى <%= formatDate(user.planExpiresAt) %>.</span>
+        </div>
+      <% } %>
+
+      <div class="pricing-grid">
+        <% plans.forEach(function (p) { %>
+          <div class="price-card <%= p.is_featured ? 'is-featured' : '' %>">
+            <% if (p.badge) { %><span class="price-badge"><%= p.badge %></span><% } %>
+            <h3><%= p.name %></h3>
+            <p class="price-tagline"><%= p.tagline %></p>
+            <div class="price-amount">
+              <b><%= p.price %></b>
+              <span><%= p.price === 0 ? 'ريال' : p.period %></span>
+            </div>
+            <ul class="price-features">
+              <% p.features.forEach(function (f) { %>
+                <li class="<%= f.included ? 'is-on' : 'is-off' %>">
+                  <%- icon(f.included ? 'check-circle' : 'x-circle') %>
+                  <span><%= f.text %></span>
+                </li>
+              <% }) %>
+            </ul>
+
+            <% if (p.price === 0) { %>
+              <a href="<%= user ? '/courses' : '/login?next=%2Fcourses' %>" class="btn btn-outline btn-lg btn-block"><%= p.cta %></a>
+            <% } else if (user && user.effectivePlan === p.code) { %>
+              <button type="button" class="btn btn-ghost btn-lg btn-block" disabled>باقتك الحالية ✓</button>
+            <% } else { %>
+              <% if (pendingByPlan[p.code]) { %>
+                <div class="pending-note"><%- icon('clock', 'icon icon-sm') %> طلبك <span dir="ltr"><%= pendingByPlan[p.code].ref %></span> قيد المراجعة</div>
+              <% } %>
+              <% if (user) { %>
+                <button type="button"
+                  class="btn <%= p.is_featured ? 'btn-gold' : 'btn-primary' %> btn-lg btn-block"
+                  data-order-plan="<%= p.code %>"
+                  data-plan-name="<%= p.name %>"
+                  data-plan-price="<%= p.price %>"
+                  data-plan-period="<%= p.period %>">
+                  <%= p.cta %>
+                </button>
+              <% } else { %>
+                <a href="/login?next=%2Fpricing" class="btn <%= p.is_featured ? 'btn-gold' : 'btn-primary' %> btn-lg btn-block"><%= p.cta %></a>
+              <% } %>
+            <% } %>
+          </div>
+        <% }) %>
+      </div>
+
+      <div class="pricing-note">
+        <%- icon('info') %>
+        <div>
+          <b>كيف يتم تفعيل الاشتراك؟</b><br>
+          <%= paymentNote %>
+          <% if (supportTelegram) { %>
+            حساب الدعم: <a class="link" href="https://t.me/<%= supportTelegram %>" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@<%= supportTelegram %></bdi></a>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- نافذة تأكيد الطلب -->
+<dialog class="modal" id="order-dialog" aria-labelledby="order-dialog-title">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="order-dialog-title">تأكيد طلب الاشتراك</h3>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="إغلاق"><%- icon('x') %></button>
+    </div>
+    <div class="modal-body">
+      <div id="order-step-confirm">
+        <div class="modal-plan">
+          <b id="order-plan-name"></b>
+          <span class="price" id="order-plan-price"></span>
+        </div>
+        <p class="modal-note">
+          <%- icon('info') %>
+          <span>إنشاء الطلب لا يخصم أي مبلغ تلقائياً. بعد التأكيد سيظهر لك رقم الطلب لإرساله إلى الدعم وتفعيل الباقة في حسابك.</span>
+        </p>
+        <div class="form-error" id="order-error" role="alert" hidden></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-dialog-close>إلغاء</button>
+          <button type="button" class="btn btn-gold" id="order-confirm-btn">
+            <%- icon('check') %> <span class="btn-label">تأكيد الطلب</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="order-step-done" hidden>
+        <div class="form-success"><%- icon('check-circle') %> تم إنشاء طلبك بنجاح، وهو الآن قيد المراجعة.</div>
+        <div class="order-ref">
+          <span>رقم الطلب</span>
+          <b id="order-ref"></b>
+        </div>
+        <p class="modal-note"><%- icon('send') %> <span id="order-payment-note"><%= paymentNote %></span></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-dialog-close>إغلاق</button>
+          <a href="/account" class="btn btn-primary">حسابي</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<%- include('partials/footer') %>
+<script src="/js/pricing.js" defer></script>
+</body>
+</html>

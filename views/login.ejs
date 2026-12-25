@@ -1,0 +1,124 @@
+<%- include('partials/head') %>
+<body data-page="login" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">تسجيل الدخول</span>
+      </nav>
+      <span class="eyebrow">حساب الطالب</span>
+      <h1>سجّل دخولك وتابع تقدمك</h1>
+      <p>اختر الطريقة الأسهل لك: رقم جوالك السعودي مع رمز تحقق، أو حساب تلجرام بضغطة واحدة. كلتا الطريقتين تُنشئ نفس الحساب عند ربطهما.</p>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="container">
+      <div class="auth-layout">
+        <!-- ================= الدخول برقم الجوال ================= -->
+        <div class="auth-card" id="phone-auth">
+          <div class="auth-card-head">
+            <span class="auth-card-icon"><%- icon('phone') %></span>
+            <div>
+              <h2>الدخول برقم الجوال السعودي</h2>
+              <p>رمز تحقق لمرة واحدة عبر رسالة نصية</p>
+            </div>
+          </div>
+
+          <form class="auth-form" id="phone-step-1" novalidate>
+            <div class="field">
+              <label for="login-name">الاسم الكامل <span class="hint">(للحساب الجديد فقط)</span></label>
+              <input type="text" class="input" id="login-name" name="name" autocomplete="name" maxlength="60" placeholder="مثال: عبدالله القحطاني">
+            </div>
+            <div class="field">
+              <label for="login-phone">رقم الجوال</label>
+              <div class="phone-input-group">
+                <span class="phone-prefix">+966</span>
+                <input type="tel" class="input" id="login-phone" name="phone" inputmode="numeric" autocomplete="tel-national" placeholder="5X XXX XXXX" maxlength="14" required>
+              </div>
+              <span class="hint">أدخل الرقم بصيغة 5XXXXXXXX أو 05XXXXXXXX</span>
+            </div>
+            <div class="form-error" id="phone-error" role="alert" hidden></div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="otp-request-btn">
+              <%- icon('send') %> <span class="btn-label">أرسل رمز التحقق</span>
+            </button>
+          </form>
+
+          <form class="auth-form" id="phone-step-2" hidden novalidate>
+            <div class="otp-step-head">
+              <p>أدخل رمز التحقق المرسل إلى <b id="otp-phone-display" dir="ltr"></b></p>
+              <button type="button" class="link-btn" id="otp-change-phone">تغيير الرقم</button>
+            </div>
+            <div class="field">
+              <label for="otp-code">رمز التحقق</label>
+              <input type="text" class="input otp-input" id="otp-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required>
+            </div>
+            <div class="dev-otp" id="dev-otp-box" hidden>
+              وضع التطوير فقط: رمز التحقق هو <b id="dev-otp-code"></b>
+            </div>
+            <div class="form-error" id="otp-error" role="alert" hidden></div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="otp-verify-btn">
+              <%- icon('check-circle') %> <span class="btn-label">تأكيد وتسجيل الدخول</span>
+            </button>
+            <div class="otp-actions">
+              <span class="small muted">لم يصلك الرمز؟</span>
+              <button type="button" class="link-btn" id="otp-resend-btn" disabled>إعادة إرسال الرمز</button>
+            </div>
+          </form>
+
+          <p class="auth-security"><%- icon('shield') %> الرمز صالح 5 دقائق، ولمرة واحدة، ولا يمكن تجربته أكثر من 5 مرات</p>
+        </div>
+
+        <!-- ================= الدخول عبر تلجرام ================= -->
+        <div class="auth-card" id="tg-auth">
+          <div class="auth-card-head">
+            <span class="auth-card-icon is-tg"><%- icon('send') %></span>
+            <div>
+              <h2>الدخول عبر تلجرام</h2>
+              <p>بدون رمز تحقق — بضغطة واحدة</p>
+            </div>
+          </div>
+
+          <div class="tg-box">
+            <% if (telegramEnabled) { %>
+              <div class="tg-widget-wrap">
+                <script async src="https://telegram.org/js/telegram-widget.js?22"
+                  data-telegram-login="<%= telegramBotUsername %>"
+                  data-size="large"
+                  data-radius="14"
+                  data-request-access="write"
+                  data-onauth="onTelegramAuth(user)"
+                  data-userpic="false"></script>
+              </div>
+              <div class="form-error" id="tg-error" role="alert" hidden></div>
+            <% } else { %>
+              <div class="tg-placeholder">
+                <%- icon('send') %>
+                <span>تسجيل الدخول عبر تلجرام غير مفعّل في هذه النسخة. أضف <code>TELEGRAM_BOT_TOKEN</code> و<code>TELEGRAM_BOT_USERNAME</code> في ملف <code>.env</code> ثم أعد تشغيل الخادم.</span>
+              </div>
+            <% } %>
+
+            <ul class="tg-benefits">
+              <li><%- icon('check-circle') %> <span>لا نطلب رقمك ولا كلمة مرور — تلجرام يشاركنا معرف حسابك واسمك فقط.</span></li>
+              <li><%- icon('check-circle') %> <span>نتحقق من التوقيع الرقمي على الخادم قبل إنشاء الجلسة.</span></li>
+              <li><%- icon('check-circle') %> <span>يمكنك ربط رقم جوالك لاحقاً من صفحة حسابك للدخول بأي من الطريقتين.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <p class="auth-note center mt-3">
+        بتسجيل الدخول أنت توافق على <a class="link" href="/terms">الشروط والأحكام</a> و<a class="link" href="/privacy">سياسة الخصوصية</a>.
+      </p>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+<script src="/js/auth.js" defer></script>
+</body>
+</html>

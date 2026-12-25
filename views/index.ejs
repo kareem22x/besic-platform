@@ -1,0 +1,260 @@
+<%- include('partials/head') %>
+<body data-page="home" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <!-- ================= القسم الرئيسي ================= -->
+  <section class="hero">
+    <div class="hero-grid-bg" aria-hidden="true"></div>
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <span class="hero-eyebrow"><span class="pulse-dot" aria-hidden="true"></span> التحديث المعتمد لاختبار التحصيلي 2026</span>
+        <h1>تأسس صح.. وجب <span class="text-gold">الموزونة</span> اللي ترفع الراس</h1>
+        <p class="hero-lead">
+          أقوى منصة عربية لتبسيط مناهج التحصيلي في الرياضيات، الفيزياء، الكيمياء، والأحياء عبر ملخصات بصرية تفاعلية، تجميعات محلولة بالتفصيل، وخطة مذاكرة ذكية تناسب وقتك.
+        </p>
+
+        <div class="hero-cta">
+          <a href="/courses" class="btn btn-primary btn-lg"><%- icon('rocket') %> ابدأ التأسيس مجاناً</a>
+          <a href="/quiz" class="btn btn-outline btn-lg"><%- icon('zap') %> جرّب الاختبار السريع</a>
+        </div>
+
+        <div class="hero-progress card">
+          <% if (user) { %>
+            <div class="hero-progress-top">
+              <span>تقدمك الدراسي المحفوظ</span>
+              <span class="value"><%= progress.done %> / <%= progress.total %> دروس مكتملة (<%= progress.percent %>%)</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="تقدمك الدراسي">
+              <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
+            </div>
+          <% } else { %>
+            <div class="hero-progress-guest">
+              <span class="small muted"><b>تقدّمك يُحفظ في حسابك.</b> سجّل الدخول برقم جوالك السعودي أو بحساب تلجرام لمتابعة دروسك.</span>
+              <a href="/login" class="btn btn-ghost btn-sm"><%- icon('user', 'icon icon-sm') %> تسجيل الدخول</a>
+            </div>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="float-card float-card-1" aria-hidden="true">
+          <span class="float-icon"><%- icon('graduation') %></span>
+          <span><b><%= stats.lessons %> مسارات</b><span>دروس تفاعلية كاملة</span></span>
+        </div>
+        <div class="float-card float-card-2" aria-hidden="true">
+          <span class="float-icon is-green"><%- icon('award') %></span>
+          <span><b><%= stats.questions %> سؤالاً</b><span>بنك أسئلة مع الحل</span></span>
+        </div>
+
+        <div class="preview-card">
+          <div class="preview-head">
+            <div>
+              <small>معاينة ملخص بيسك الذهبي</small>
+              <h3>التبرير والبرهان وجدول الصواب</h3>
+            </div>
+            <span class="badge badge-gold">الرياضيات</span>
+          </div>
+          <div class="preview-body">
+            <div class="mini-grid">
+              <div class="mini-box">
+                <strong>العبارة الشرطية</strong>
+                <div class="formula" dir="ltr">p → q</div>
+                خاطئة فقط إذا (T → F)
+              </div>
+              <div class="mini-box">
+                <strong>المثال المضاد</strong>
+                <div class="formula">حالة تنفي العبارة</div>
+                عدد، رسم، أو عبارة
+              </div>
+            </div>
+
+            <div class="tt-wrap">
+              <table class="tt" dir="ltr">
+                <thead>
+                  <tr><th>p</th><th>q</th><th>p ∧ q</th><th>p ∨ q</th><th>p → q</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="t">T</td><td class="t">T</td><td class="t">T</td><td class="t">T</td><td class="t">T</td></tr>
+                  <tr><td class="t">T</td><td class="f">F</td><td class="f">F</td><td class="t">T</td><td class="f is-key">F</td></tr>
+                  <tr><td class="f">F</td><td class="t">T</td><td class="f">F</td><td class="t">T</td><td class="t">T</td></tr>
+                  <tr><td class="f">F</td><td class="f">F</td><td class="f">F</td><td class="f">F</td><td class="t">T</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <a href="/courses/math-logic" class="btn btn-gold btn-block"><%- icon('sliders') %> جرّب جدول قيم الصواب التفاعلي الآن</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= شريط الإحصائيات ================= -->
+  <section class="section-tight">
+    <div class="container">
+      <div class="stats-strip">
+        <div class="stat-item">
+          <div class="stat-num"><%= stats.lessons %></div>
+          <div class="stat-label">مسارات دراسية تفاعلية</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num"><%= stats.freeLessons %></div>
+          <div class="stat-label">دروس مجانية للتجربة</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num"><%= stats.questions %></div>
+          <div class="stat-label">سؤالاً مع حلاً تفصيلياً</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num"><%= stats.subjects %></div>
+          <div class="stat-label">مواد رئيسية مغطاة</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= المواد ================= -->
+  <section class="section" id="subjects">
+    <div class="container">
+      <div class="section-head center">
+        <span class="eyebrow">المواد الدراسية</span>
+        <h2>أربع مواد.. خطة واحدة للتفوق</h2>
+        <p>كل مادة مقسّمة إلى مسارات واضحة مع ملخصات بصرية وقوانين مرتبة وأسئلة تدريبية بعد كل درس.</p>
+      </div>
+      <div class="subject-grid">
+        <% subjectCards.forEach(function (s) { %>
+          <a class="subject-card" href="/courses?subject=<%= s.key %>" style="--subject-color: <%= s.color %>">
+            <span class="subject-icon"><%- icon(s.icon) %></span>
+            <h3><%= s.label %></h3>
+            <p><%= s.desc %></p>
+            <span class="subject-meta">
+              <span><%= s.count %> مسارات · <%= s.freeCount %> مجاني</span>
+              <span class="go">استكشف <%- icon('chevron-left', 'icon icon-sm') %></span>
+            </span>
+          </a>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= دروس مميزة ================= -->
+  <section class="section section-alt">
+    <div class="container">
+      <div class="section-head section-head-row">
+        <div>
+          <span class="eyebrow">المسارات والشروحات</span>
+          <h2>ابدأ بأول درس مجاني في كل مادة</h2>
+          <p>معاينة مجانية كاملة قبل الاشتراك — بدون بطاقة ولا التزام.</p>
+        </div>
+        <a href="/courses" class="btn btn-outline">كل المسارات <%- icon('arrow-left', 'icon icon-sm') %></a>
+      </div>
+      <div class="lessons-grid">
+        <% featured.forEach(function (l) { %>
+          <%- include('partials/lesson-card', { l: l }) %>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= كيف تعمل المنصة ================= -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head center">
+        <span class="eyebrow">كيف تعمل المنصة؟</span>
+        <h2>ثلاث خطوات من التأسيس إلى الموزونة</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3>افهم الملخص الذهبي</h3>
+          <p>كل درس يبدأ بملخص بصري مرتب: قوانين، جداول، ومحاكيات تفاعلية مثل جدول قيم الصواب تشرح الفكرة في دقائق.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>تدرّب على أسئلة التحصيلي</h3>
+          <p>محاكي اختبار بمؤقت زمني وحل تفصيلي بعد كل سؤال، مع حفظ نتائجك في حسابك لتتابع تطور مستواك.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>خطة مذاكرة تناسب وقتك</h3>
+          <p>حدد الأيام المتبقية وساعات مذاكرتك اليومية، وسنوزّع الساعات على المواد الأربع بخطة متوازنة تُحفظ في حسابك.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= دعوة للاختبار ================= -->
+  <section class="section-tight">
+    <div class="container">
+      <div class="cta-band">
+        <div>
+          <h2>جاهز تقيس مستواك الحين؟</h2>
+          <p>اختبار تجريبي شامل بمؤقت زمني وحل تفصيلي لكل سؤال. النتيجة تُحفظ تلقائياً في حسابك إذا كنت مسجلاً الدخول.</p>
+        </div>
+        <a href="/quiz" class="btn btn-gold btn-lg"><%- icon('zap') %> ابدأ الاختبار السريع</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= آراء الطلاب ================= -->
+  <section class="section section-alt">
+    <div class="container">
+      <div class="section-head center">
+        <span class="eyebrow">نتائج طلابنا</span>
+        <h2>درجات ترفع الراس</h2>
+      </div>
+      <div class="testimonials-grid">
+        <div class="testimonial">
+          <div class="testimonial-head">
+            <div class="testimonial-person">
+              <span class="avatar" aria-hidden="true">ف</span>
+              <span><b>فيصل الدوسري</b><span>الجبيل الصناعية</span></span>
+            </div>
+            <span class="badge badge-success score">99%</span>
+          </div>
+          <p>"ملخص التبرير والبرهان وجدول الصواب التفاعلي خلّتني أفهم الدرس في 5 دقايق بدل ساعات. الله يعطيكم العافية!"</p>
+        </div>
+        <div class="testimonial">
+          <div class="testimonial-head">
+            <div class="testimonial-person">
+              <span class="avatar" aria-hidden="true">ر</span>
+              <span><b>رهف العتيبي</b><span>الرياض</span></span>
+            </div>
+            <span class="badge badge-success score">98%</span>
+          </div>
+          <p>"خطة المذاكرة الذكية أنقذتني قبل الاختبار بشهر، نظمت وقتي بين المواد الأربع والحمدلله جبت 98."</p>
+        </div>
+        <div class="testimonial">
+          <div class="testimonial-head">
+            <div class="testimonial-person">
+              <span class="avatar" aria-hidden="true">ع</span>
+              <span><b>عمر الزهراني</b><span>جدة</span></span>
+            </div>
+            <span class="badge badge-success score">96%</span>
+          </div>
+          <p>"أكثر شي عجبني الشرح التفصيلي بعد كل سؤال في محاكي الاختبار، تحس كأن معك مدرس خصوصي."</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= دعوة للباقات ================= -->
+  <section class="section">
+    <div class="container">
+      <div class="cta-band">
+        <div>
+          <h2>افتح كل الدروس والتجميعات</h2>
+          <p>باقة التأسيس تبدأ من 149 ريال للفصل كامل، والباقة الشاملة VIP تضيف بثوث ليلة الاختبار والدعم المباشر.</p>
+        </div>
+        <a href="/pricing" class="btn btn-gold btn-lg"><%- icon('card') %> استعرض الباقات</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>

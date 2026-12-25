@@ -1,0 +1,73 @@
+<%- include('partials/head') %>
+<body data-page="planner" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">خطة المذاكرة</span>
+      </nav>
+      <span class="eyebrow">خطة المذاكرة الذكية</span>
+      <h1>رتّب جدولك للتحصيلي بثوانٍ</h1>
+      <p>حدد عدد الأيام المتبقية لاختبارك وساعات المذاكرة اليومية، وسنولّد لك خطة متوازنة للمواد الأربع مع نصائح لكل مادة.</p>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="container planner-shell">
+      <div class="planner-card">
+        <form class="planner-form" id="planner-form" novalidate>
+          <div class="field">
+            <label for="plan-days">المدة المتبقية للاختبار</label>
+            <select id="plan-days" class="select" name="days">
+              <option value="14">14 يوم (خطة إنقاذ مكثفة)</option>
+              <option value="30" selected>30 يوم (خطة الشهر المثالية)</option>
+              <option value="60">60 يوم (خطة تأسيس مريحة)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="plan-hours">ساعات المذاكرة يومياً</label>
+            <select id="plan-hours" class="select" name="hours">
+              <option value="2">ساعتان يومياً</option>
+              <option value="4" selected>4 ساعات يومياً</option>
+              <option value="6">6 ساعات يومياً</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" id="plan-submit">
+            <%- icon('sparkles') %> <span class="btn-label">ولّد خطتي الآن</span>
+          </button>
+        </form>
+
+        <div class="plan-summary" id="plan-summary" hidden></div>
+        <div class="plan-grid" id="plan-output" aria-live="polite"></div>
+        <p class="plan-saved-note" id="plan-saved-note"></p>
+      </div>
+
+      <% if (savedPlans.length > 0) { %>
+        <div class="panel mt-3">
+          <div class="panel-head">
+            <h2><%- icon('clock') %> آخر الخطط المحفوظة</h2>
+            <a href="/account" class="link small">حسابي</a>
+          </div>
+          <ul class="check-list">
+            <% savedPlans.forEach(function (p) { %>
+              <li class="is-done">
+                <%- icon('calendar') %>
+                <span>خطة <%= p.days %> يوم · <%= p.hours %> ساعات يومياً — <%= p.days * p.hours %> ساعة إجمالية</span>
+                <span class="small muted"><%= formatDate(p.created_at) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+<script src="/js/planner.js" defer></script>
+</body>
+</html>

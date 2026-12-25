@@ -1,0 +1,118 @@
+<%- include('partials/head') %>
+<body data-page="admin" data-auth="1">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">لوحة الإدارة</span>
+      </nav>
+      <span class="eyebrow">لوحة الإدارة</span>
+      <h1>مراجعة طلبات الاشتراك</h1>
+      <p>بعد تأكيد استلام الدفع، اضغط «تفعيل» ليُفتح المحتوى الكامل للطالب لمدة 180 يوماً. الإجراءات تُسجَّل في قاعدة البيانات ولا يمكن التراجع عنها من الواجهة.</p>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="container">
+      <div class="admin-stats">
+        <div class="admin-stat">
+          <%- icon('users') %>
+          <b><%= stats.users %></b>
+          <span>إجمالي الطلاب</span>
+        </div>
+        <div class="admin-stat">
+          <%- icon('award') %>
+          <b><%= stats.paidUsers %></b>
+          <span>مشتركون نشطون</span>
+        </div>
+        <div class="admin-stat">
+          <%- icon('zap') %>
+          <b><%= stats.attempts %></b>
+          <span>اختبارات مكتملة</span>
+        </div>
+        <div class="admin-stat">
+          <%- icon('clock') %>
+          <b><%= stats.pending %></b>
+          <span>طلبات قيد المراجعة</span>
+        </div>
+      </div>
+
+      <div class="panel mb-3">
+        <div class="panel-head">
+          <h2><%- icon('clipboard') %> الطلبات قيد المراجعة</h2>
+          <span class="meta"><%= pendingOrders.length %> طلب</span>
+        </div>
+        <% if (pendingOrders.length === 0) { %>
+          <p class="small muted">لا توجد طلبات قيد المراجعة حالياً.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table" id="admin-orders-table">
+              <thead>
+                <tr><th>رقم الطلب</th><th>الطالب</th><th>التواصل</th><th>الباقة</th><th>المبلغ</th><th>التاريخ</th><th>الإجراء</th></tr>
+              </thead>
+              <tbody>
+                <% pendingOrders.forEach(function (o) { %>
+                  <tr data-order-row="<%= o.id %>">
+                    <td class="num" dir="ltr"><%= o.ref %></td>
+                    <td><%= o.user_name %></td>
+                    <td dir="ltr">
+                      <%= o.user_phone ? formatPhone(o.user_phone) : (o.user_tg ? '@' + o.user_tg : '—') %>
+                    </td>
+                    <td><%= o.plan_name %></td>
+                    <td><%= o.amount %> ريال</td>
+                    <td><%= formatDateTime(o.created_at) %></td>
+                    <td>
+                      <div class="admin-order-actions">
+                        <button type="button" class="btn btn-success btn-sm" data-order-action="approve" data-order-id="<%= o.id %>">
+                          <%- icon('check', 'icon icon-sm') %> تفعيل
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" data-order-action="reject" data-order-id="<%= o.id %>">
+                          <%- icon('x', 'icon icon-sm') %> رفض
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2><%- icon('users') %> أحدث الطلاب المسجلين</h2>
+        </div>
+        <% if (recentUsers.length === 0) { %>
+          <p class="small muted">لا يوجد طلاب مسجلون بعد.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>الاسم</th><th>الجوال</th><th>تلجرام</th><th>الباقة</th><th>تاريخ التسجيل</th></tr></thead>
+              <tbody>
+                <% recentUsers.forEach(function (u) { %>
+                  <tr>
+                    <td><%= u.name %></td>
+                    <td dir="ltr"><%= u.phone ? formatPhone(u.phone) : '—' %></td>
+                    <td dir="ltr"><%= u.telegram_username ? '@' + u.telegram_username : (u.telegram_id ? 'مربوط' : '—') %></td>
+                    <td><span class="badge <%= u.plan_code !== 'free' ? 'badge-success' : '' %>"><%= planNames[u.plan_code] || u.plan_code %></span></td>
+                    <td><%= formatDate(u.created_at) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+<script src="/js/admin.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <span class="brand-mark"><%- icon('logo') %></span>
+          <span class="brand-name">خلك <span class="text-gold">بيسك</span></span>
+        </div>
+        <p class="footer-about">
+          منصة تعليمية متخصصة في إعداد طلاب وطالبات المرحلة الثانوية لاختبار التحصيلي بأحدث طرق التلخيص البصري والتدريب التفاعلي.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4>أقسام المنصة</h4>
+        <ul>
+          <li><a href="/">الرئيسية</a></li>
+          <li><a href="/courses">المسارات والشروحات</a></li>
+          <li><a href="/quiz">التجميعات والاختبارات</a></li>
+          <li><a href="/planner">خطة المذاكرة</a></li>
+          <li><a href="/pricing">الباقات</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>حساب الطالب</h4>
+        <ul>
+          <% if (user) { %>
+            <li><a href="/account">حسابي</a></li>
+            <li><a href="/account">تقدمي الدراسي</a></li>
+            <li><a href="/pricing">ترقية الباقة</a></li>
+          <% } else { %>
+            <li><a href="/login">تسجيل الدخول</a></li>
+            <li><a href="/login">إنشاء حساب جديد</a></li>
+          <% } %>
+          <li><a href="/privacy">سياسة الخصوصية</a></li>
+          <li><a href="/terms">الشروط والأحكام</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>تواصل معنا</h4>
+        <ul class="footer-contact">
+          <% if (supportTelegram) { %>
+            <li><%- icon('send') %><a href="https://t.me/<%= supportTelegram %>" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@<%= supportTelegram %></bdi></a></li>
+          <% } %>
+          <li><%- icon('map-pin') %><span>المملكة العربية السعودية</span></li>
+          <li><%- icon('shield') %><span>دفع آمن وتفعيل يدوي موثّق للباقات</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© <%= year %> جميع الحقوق محفوظة لمنصة خلك بيسك التعليمية</span>
+      <span><a href="/privacy">سياسة الخصوصية</a> · <a href="/terms">الشروط والأحكام</a></span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
+<script src="/js/main.js" defer></script>

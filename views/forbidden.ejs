@@ -1,0 +1,21 @@
+<%- include('partials/head') %>
+<body data-page="admin" data-auth="1">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <div class="error-page">
+    <div class="locked-icon" style="margin-inline:auto"><%- icon('shield') %></div>
+    <h1>هذه الصفحة للمشرفين فقط</h1>
+    <p>حسابك الحالي لا يملك صلاحية الوصول إلى لوحة الإدارة. إذا كنت تعتقد أن هذا خطأ، تأكد من تسجيل الدخول بالرقم المعتمد كمشرف في إعدادات المنصة.</p>
+    <div class="error-actions">
+      <a href="/account" class="btn btn-primary"><%- icon('user') %> حسابي</a>
+      <a href="/" class="btn btn-outline"><%- icon('arrow-right') %> الرئيسية</a>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>

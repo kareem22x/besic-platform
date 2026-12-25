@@ -1,0 +1,21 @@
+<%- include('partials/head') %>
+<body data-page="500" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <div class="error-page">
+    <div class="error-code">500</div>
+    <h1>صار خطأ غير متوقع</h1>
+    <p>ما قدرنا نكمل طلبك هالمرة. حاول تحدّث الصفحة، وإذا استمرت المشكلة تواصل مع الدعم.</p>
+    <div class="error-actions">
+      <a href="/" class="btn btn-primary"><%- icon('arrow-right') %> الصفحة الرئيسية</a>
+      <a href="/courses" class="btn btn-outline"><%- icon('layers') %> المسارات والشروحات</a>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>

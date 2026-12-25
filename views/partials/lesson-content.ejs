@@ -1,0 +1,52 @@
+<% blocks.forEach(function (b) { %>
+  <% if (b.type === 'cards') { %>
+    <div class="content-block">
+      <div class="cards-grid cols-<%= b.cols || 2 %>">
+        <% b.items.forEach(function (it) { %>
+          <div class="info-card">
+            <h4><%= it.title %></h4>
+            <p><%- it.html %></p>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  <% } else if (b.type === 'list') { %>
+    <div class="content-block">
+      <% if (b.title) { %><h3 class="block-title"><%- icon('clipboard') %> <%= b.title %></h3><% } %>
+      <ul class="fact-list">
+        <% b.items.forEach(function (it) { %><li><%- it %></li><% }) %>
+      </ul>
+    </div>
+  <% } else if (b.type === 'callout') { %>
+    <div class="callout tone-<%= b.tone || 'gold' %>">
+      <span class="callout-icon"><%- icon(b.tone === 'success' ? 'check-circle' : b.tone === 'info' ? 'info' : 'sparkles') %></span>
+      <div>
+        <% if (b.title) { %><b class="title"><%= b.title %></b><% } %>
+        <span><%- b.html %></span>
+      </div>
+    </div>
+  <% } else if (b.type === 'table') { %>
+    <div class="content-block">
+      <% if (b.title) { %><h3 class="block-title"><%- icon('grid') %> <%= b.title %></h3><% } %>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><% b.head.forEach(function (h) { %><th><%= h %></th><% }) %></tr>
+          </thead>
+          <tbody>
+            <% b.rows.forEach(function (row, ri) { %>
+              <tr>
+                <% row.forEach(function (cell, ci) { %>
+                  <td class="<%= cell === 'T' ? 't' : cell === 'F' ? 'f' : '' %> <%= b.highlightCell && b.highlightCell[0] === ri && b.highlightCell[1] === ci ? 'is-key' : '' %>"><%= cell %></td>
+                <% }) %>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% if (b.highlightNote) { %>
+        <p class="table-note"><%- icon('info', 'icon icon-sm') %> <%= b.highlightNote %></p>
+      <% } %>
+    </div>
+  <% } %>
+<% }) %>

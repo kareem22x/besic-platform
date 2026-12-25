@@ -1,0 +1,124 @@
+<%- include('partials/head') %>
+<body data-page="courses" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <div class="container">
+    <div class="lesson-layout">
+      <!-- ================= العمود الرئيسي ================= -->
+      <div>
+        <nav class="breadcrumb" aria-label="مسار التصفح">
+          <a href="/">الرئيسية</a><span class="sep">/</span>
+          <a href="/courses">المسارات</a><span class="sep">/</span>
+          <a href="/courses?subject=<%= lesson.subject %>"><%= lesson.subject_label %></a><span class="sep">/</span>
+          <span class="current"><%= lesson.title %></span>
+        </nav>
+
+        <header class="lesson-header">
+          <div class="badges">
+            <span class="badge badge-gold"><%= lesson.subject_label %></span>
+            <span class="badge" style="background:rgba(255,255,255,.14);color:#fff"><%= lesson.tag %></span>
+            <% if (lesson.is_free) { %><span class="badge badge-success">درس مجاني</span><% } %>
+          </div>
+          <h1><%= lesson.title %></h1>
+          <div class="lesson-meta">
+            <span><%- icon('user') %> <%= lesson.teacher %></span>
+            <span><%- icon('book') %> <%= lesson.lessons_count %> درس في المسار</span>
+            <span><%- icon('clock') %> <%= lesson.duration %></span>
+          </div>
+        </header>
+
+        <% if (locked) { %>
+          <!-- حالة القفل: المحتوى لا يُرسل للمتصفح إطلاقاً قبل الاشتراك -->
+          <div class="locked-card">
+            <div class="locked-icon"><%- icon('lock') %></div>
+            <h2>هذا الدرس ضمن الباقة المدفوعة</h2>
+            <p>اشترك في باقة التأسيس أو الباقة الشاملة VIP لفتح هذا الدرس وكل دروس المواد الأربع، مع التجميعات المحلولة والتحديثات المستمرة.</p>
+            <div class="locked-actions">
+              <a href="/pricing" class="btn btn-gold btn-lg"><%- icon('card') %> استعرض الباقات</a>
+              <a href="/courses" class="btn btn-outline btn-lg"><%- icon('arrow-right') %> الدروس المجانية</a>
+            </div>
+            <% if (!user) { %>
+              <p class="small muted mt-3">لديك اشتراك سابق؟ <a class="link" href="/login?next=<%= encodeURIComponent('/courses/' + lesson.slug) %>">سجّل الدخول</a> لعرض الدرس.</p>
+            <% } %>
+          </div>
+        <% } else { %>
+          <div class="lesson-content">
+            <%- include('partials/lesson-content', { blocks: content }) %>
+
+            <% if (lesson.has_truth_table) { %>
+              <div class="content-block">
+                <h3 class="block-title"><%- icon('sliders') %> جرّب جدول قيم الصواب بنفسك</h3>
+                <div id="truth-widget" class="truth-widget" data-truth-widget>
+                  <noscript>
+                    <p class="muted small">فعّل JavaScript لتجربة الجدول التفاعلي، أو راجع الجدول الثابت في الأعلى.</p>
+                  </noscript>
+                </div>
+              </div>
+            <% } %>
+          </div>
+
+          <nav class="lesson-nav" aria-label="التنقل بين الدروس">
+            <% if (prev) { %>
+              <a href="/courses/<%= prev.slug %>"><%- icon('arrow-right') %> <span><%= prev.title %></span></a>
+            <% } else { %><span></span><% } %>
+            <% if (nextLesson) { %>
+              <a href="/courses/<%= nextLesson.slug %>"><span><%= nextLesson.title %></span> <%- icon('arrow-left') %></a>
+            <% } %>
+          </nav>
+        <% } %>
+      </div>
+
+      <!-- ================= الشريط الجانبي ================= -->
+      <aside class="lesson-aside">
+        <% if (!locked) { %>
+          <div class="aside-card">
+            <h3><%- icon('target') %> حالة الدرس</h3>
+            <div class="aside-progress-row">
+              <span>تقدمك الكلي</span>
+              <span class="value"><%= progress.done %> / <%= progress.total %> (<%= progress.percent %>%)</span>
+            </div>
+            <div class="progress-track mb-2" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="تقدمك الدراسي">
+              <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
+            </div>
+            <% if (user) { %>
+              <button type="button"
+                class="btn <%= completed ? 'btn-outline' : 'btn-success' %> btn-block"
+                data-complete-lesson="<%= lesson.slug %>"
+                data-completed="<%= completed ? '1' : '0' %>">
+                <%- icon('check-circle') %>
+                <span class="btn-label" data-complete-label><%= completed ? 'تم إكمال الدرس ✓' : 'تم فهم الدرس' %></span>
+              </button>
+              <p class="aside-note">يُحفظ إنجازك تلقائياً في حسابك على قاعدة البيانات.</p>
+            <% } else { %>
+              <a href="/login?next=<%= encodeURIComponent('/courses/' + lesson.slug) %>" class="btn btn-success btn-block"><%- icon('check-circle') %> سجّل الدخول واحفظ إنجازك</a>
+              <p class="aside-note">التقدم يُحفظ في حسابك بعد تسجيل الدخول برقم الجوال السعودي أو تلجرام.</p>
+            <% } %>
+          </div>
+        <% } else { %>
+          <div class="aside-card">
+            <h3><%- icon('lock') %> محتوى مقفل</h3>
+            <p class="aside-note" style="margin-top:0">هذا الدرس من دروس الباقة المدفوعة. فعّل اشتراكك للوصول إلى جميع الدروس والتجميعات.</p>
+            <a href="/pricing" class="btn btn-gold btn-block mt-2"><%- icon('card') %> عرض الباقات</a>
+          </div>
+        <% } %>
+
+        <div class="aside-card">
+          <h3><%- icon('zap') %> اختبر نفسك</h3>
+          <div class="aside-links">
+            <a class="aside-link" href="/quiz?subject=<%= lesson.subject %>"><%- icon('zap') %> اختبار سريع في <%= lesson.subject_label %></a>
+            <a class="aside-link" href="/planner"><%- icon('calendar') %> ولّد خطة مذاكرة</a>
+            <a class="aside-link" href="/courses"><%- icon('layers') %> كل المسارات</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
+<% if (!locked) { %><script src="/js/lesson.js" defer></script><% } %>
+</body>
+</html>

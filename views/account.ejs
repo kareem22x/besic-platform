@@ -1,0 +1,250 @@
+<%- include('partials/head') %>
+<body data-page="account" data-auth="1">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <div class="container" style="padding-top:28px;padding-bottom:64px">
+    <% if (linked) { %>
+      <div class="form-success mb-2" role="status">
+        <%- icon('check-circle') %>
+        <span><%= linked === 'telegram' ? 'تم ربط حساب تلجرام بحسابك بنجاح. يمكنك الآن الدخول بأي من الطريقتين.' : 'تم ربط رقم الجوال بحسابك بنجاح. يمكنك الآن الدخول برمز التحقق أيضاً.' %></span>
+      </div>
+    <% } %>
+
+    <div class="account-head">
+      <div class="account-person">
+        <span class="avatar" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
+        <div>
+          <h1>أهلاً <%= user.name.split(/\s+/)[0] %></h1>
+          <p>
+            <% if (user.phone) { %>
+              <span><%- icon('phone', 'icon icon-sm') %> <span dir="ltr"><%= maskedPhone %></span></span>
+            <% } %>
+            <% if (user.telegramId) { %>
+              <span><%- icon('send', 'icon icon-sm') %> <%= user.telegramUsername ? '' : 'حساب تلجرام مربوط' %><% if (user.telegramUsername) { %><bdi dir="ltr">@<%= user.telegramUsername %></bdi><% } %></span>
+            <% } %>
+            <span><%- icon('calendar', 'icon icon-sm') %> عضو منذ <%= formatDate(user.createdAt) %></span>
+          </p>
+        </div>
+      </div>
+      <div class="account-head-actions">
+        <% if (!user.isPaid) { %>
+          <a href="/pricing" class="btn btn-gold"><%- icon('sparkles') %> ترقية الباقة</a>
+        <% } %>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-outline" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#fff">
+            <%- icon('logout') %> تسجيل الخروج
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="account-grid">
+      <!-- ================= التقدم الدراسي ================= -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2><%- icon('chart') %> تقدمك الدراسي</h2>
+          <span class="meta"><%= progress.done %> / <%= progress.total %> دروس</span>
+        </div>
+        <div class="progress-big">
+          <div class="progress-track" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="نسبة الإنجاز">
+            <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
+          </div>
+          <span class="pct"><%= progress.percent %>%</span>
+        </div>
+        <ul class="check-list">
+          <% lessons.forEach(function (l) { %>
+            <li class="<%= l.completed ? 'is-done' : 'is-todo' %>">
+              <%- icon(l.completed ? 'check-circle' : (l.locked ? 'lock' : 'circle')) %>
+              <span><%= l.title %></span>
+              <a href="/courses/<%= l.slug %>"><%= l.completed ? 'مراجعة' : (l.locked ? 'ترقية' : 'ابدأ') %></a>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+
+      <!-- ================= الباقة ================= -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2><%- icon('card') %> باقتك الحالية</h2>
+          <a href="/pricing" class="link small">عرض الباقات</a>
+        </div>
+        <div class="plan-current">
+          <span class="plan-current-icon"><%- icon(user.isPaid ? 'award' : 'book') %></span>
+          <div>
+            <b><%= planInfo[user.effectivePlan] ? planInfo[user.effectivePlan].name : 'الباقة المجانية' %></b>
+            <% if (user.isPaid) { %>
+              <span>فعّالة حتى <%= formatDate(user.planExpiresAt) %></span>
+            <% } else { %>
+              <span>4 دروس مجانية + المحاكي + خطة المذاكرة</span>
+            <% } %>
+          </div>
+          <span class="badge <%= user.isPaid ? 'badge-success' : '' %>"><%= user.isPaid ? 'مشترك' : 'مجاني' %></span>
+        </div>
+        <% if (user.isPaid) { %>
+          <p class="small muted">لديك وصول كامل لجميع الدروس والتجميعات حتى تاريخ انتهاء الباقة.</p>
+        <% } else { %>
+          <p class="small muted">ارتقِ إلى باقة التأسيس أو VIP لفتح كل الدروس والتجميعات المحلولة وبثوث ليلة الاختبار.</p>
+        <% } %>
+
+        <% const pendingOrder = orders.find(function (o) { return o.status === 'pending'; }); %>
+        <% if (pendingOrder) { %>
+          <div class="pending-note mt-2" style="justify-content:flex-start;text-align:start">
+            <%- icon('clock', 'icon icon-sm') %>
+            <span>طلب <b dir="ltr"><%= pendingOrder.ref %></b> (<%= pendingOrder.plan_name %>) قيد المراجعة. <%= paymentNote %></span>
+          </div>
+        <% } %>
+
+        <% if (savedPlans.length > 0) { %>
+          <div class="panel-head" style="margin-top:22px;margin-bottom:10px">
+            <h2 style="font-size:0.95rem"><%- icon('calendar') %> آخر خطط المذاكرة</h2>
+            <a href="/planner" class="link small">خطة جديدة</a>
+          </div>
+          <ul class="check-list">
+            <% savedPlans.forEach(function (p) { %>
+              <li class="is-done">
+                <%- icon('calendar') %>
+                <span><%= p.days %> يوم · <%= p.hours %> ساعات يومياً (<%= p.days * p.hours %> ساعة)</span>
+                <span class="small muted" style="margin-inline-start:auto"><%= formatDate(p.created_at) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <!-- ================= طرق الدخول ================= -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2><%- icon('shield') %> طرق الدخول المرتبطة</h2>
+        </div>
+
+        <div class="linked-row">
+          <%- icon('phone') %>
+          <div class="linked-info">
+            <b>رقم الجوال السعودي</b>
+            <span><%= user.phone ? 'مربوط: ' + maskedPhone : 'غير مربوط — اربط رقمك للدخول برمز التحقق' %></span>
+          </div>
+          <span class="badge <%= user.phone ? 'badge-success' : '' %>"><%= user.phone ? 'مربوط' : 'غير مربوط' %></span>
+        </div>
+
+        <% if (!user.phone) { %>
+          <form class="linked-form" id="link-phone-form" data-step="request" novalidate>
+            <div class="row" id="link-phone-request-row">
+              <div class="phone-input-group" style="flex:1;min-width:180px">
+                <span class="phone-prefix">+966</span>
+                <input type="tel" class="input" id="link-phone-input" inputmode="numeric" autocomplete="tel-national" placeholder="5X XXX XXXX" maxlength="14" aria-label="رقم الجوال">
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm" id="link-phone-btn">
+                <span class="btn-label">أرسل الرمز</span>
+              </button>
+            </div>
+            <div class="row" id="link-phone-verify-row" hidden>
+              <input type="text" class="input otp-input" id="link-phone-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="max-width:190px" aria-label="رمز التحقق">
+              <button type="submit" class="btn btn-success btn-sm">
+                <%- icon('check') %> <span class="btn-label">تأكيد الربط</span>
+              </button>
+            </div>
+            <div class="dev-otp" id="link-dev-otp" hidden>وضع التطوير فقط: رمز التحقق هو <b id="link-dev-code"></b></div>
+            <div class="form-error" id="link-phone-error" role="alert" hidden></div>
+            <div class="form-success" id="link-phone-success" role="status" hidden></div>
+            <p class="hint" id="link-phone-hint">سيصلك رمز تحقق عبر رسالة نصية لإثبات ملكية الرقم.</p>
+          </form>
+        <% } %>
+
+        <div class="linked-row is-tg">
+          <%- icon('send') %>
+          <div class="linked-info">
+            <b>حساب تلجرام</b>
+            <span><%= user.telegramId ? 'مربوط' : 'غير مربوط — اربط تلجرام للدخول بضغطة واحدة' %><% if (user.telegramId && user.telegramUsername) { %>: <bdi dir="ltr">@<%= user.telegramUsername %></bdi><% } %></span>
+          </div>
+          <span class="badge <%= user.telegramId ? 'badge-success' : '' %>"><%= user.telegramId ? 'مربوط' : 'غير مربوط' %></span>
+        </div>
+
+        <% if (!user.telegramId) { %>
+          <% if (telegramEnabled) { %>
+            <div class="tg-widget-wrap" style="margin-top:12px">
+              <script async src="https://telegram.org/js/telegram-widget.js?22"
+                data-telegram-login="<%= telegramBotUsername %>"
+                data-size="medium"
+                data-radius="12"
+                data-request-access="write"
+                data-onauth="onTelegramAuth(user)"
+                data-userpic="false"></script>
+            </div>
+            <div class="form-error mt-1" id="tg-link-error" role="alert" hidden></div>
+            <p class="auth-note mt-1">اضغط زر تلجرام لربط حسابك الحالي بحساب تلجرام — دون إنشاء حساب جديد.</p>
+          <% } else { %>
+            <p class="auth-note mt-1">ربط تلجرام غير مفعّل حالياً في إعدادات المنصة.</p>
+          <% } %>
+        <% } %>
+      </section>
+
+      <!-- ================= آخر الاختبارات ================= -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2><%- icon('zap') %> آخر نتائج الاختبارات</h2>
+          <a href="/quiz" class="link small">اختبار جديد</a>
+        </div>
+        <% if (attempts.length === 0) { %>
+          <p class="small muted">لم تخض أي اختبار بعد. <a class="link" href="/quiz">ابدأ أول اختبار الآن</a> وستُحفظ نتيجتك هنا تلقائياً.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>المادة</th><th>النتيجة</th><th>النسبة</th><th>التاريخ</th></tr></thead>
+              <tbody>
+                <% attempts.forEach(function (a) { %>
+                  <tr>
+                    <td><%= a.label %></td>
+                    <td class="num"><%= a.score %> / <%= a.total %></td>
+                    <td><span class="badge <%= a.percent >= 80 ? 'badge-success' : a.percent >= 50 ? 'badge-gold' : 'badge-danger' %>"><%= a.percent %>%</span></td>
+                    <td><%= formatDateTime(a.finished_at) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+
+      <!-- ================= طلبات الاشتراك ================= -->
+      <section class="panel" style="grid-column: 1 / -1">
+        <div class="panel-head">
+          <h2><%- icon('card') %> طلبات الاشتراك</h2>
+          <a href="/pricing" class="link small">باقة جديدة</a>
+        </div>
+        <% if (orders.length === 0) { %>
+          <p class="small muted">لا توجد طلبات اشتراك بعد. <a class="link" href="/pricing">استعرض الباقات</a> واختر ما يناسبك.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>رقم الطلب</th><th>الباقة</th><th>المبلغ</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+              <tbody>
+                <% orders.forEach(function (o) { %>
+                  <tr>
+                    <td class="num" dir="ltr"><%= o.ref %></td>
+                    <td><%= o.plan_name %></td>
+                    <td><%= o.amount %> ريال</td>
+                    <td>
+                      <span class="status-pill is-<%= o.status %>">
+                        <%= o.status === 'pending' ? 'قيد المراجعة' : o.status === 'approved' ? 'مُفعّل' : 'مرفوض' %>
+                      </span>
+                    </td>
+                    <td><%= formatDate(o.created_at) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
+<script src="/js/auth.js" defer></script>
+</body>
+</html>
