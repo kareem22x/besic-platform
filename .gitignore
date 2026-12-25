@@ -17,3 +17,6 @@ Thumbs.db
 # WorkBuddy app publishing markers (internal)
 .wbapp_*.genie
 .workbuddy/
+
+.env*
+!.env.example
