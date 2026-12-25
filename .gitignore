@@ -13,3 +13,7 @@ test/__pycache__/
 Thumbs.db
 
 .vercel
+
+# WorkBuddy app publishing markers (internal)
+.wbapp_*.genie
+.workbuddy/
