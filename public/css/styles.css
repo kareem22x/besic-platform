@@ -784,26 +784,6 @@ h1 { font-weight: 900; }
 .cta-band p { color: #CFE0E6; font-weight: 500; max-width: 560px; position: relative; }
 .cta-band .btn { position: relative; }
 
-/* ---------- 13. آراء الطلاب ---------- */
-.testimonials-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.testimonial {
-  padding: 26px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.testimonial-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.testimonial-person { display: flex; align-items: center; gap: 12px; }
-.testimonial-person .avatar { width: 44px; height: 44px; font-size: 1.05rem; }
-.testimonial-person b { display: block; font-size: 0.92rem; font-weight: 800; }
-.testimonial-person span { font-size: 0.76rem; color: var(--text-3); font-weight: 600; }
-.testimonial p { font-size: 0.92rem; color: var(--text-2); font-weight: 500; line-height: 1.9; }
-.testimonial .score { font-size: 0.92rem; }
-
 /* ---------- 14. التذييل ---------- */
 .site-footer {
   background: var(--teal-dark);
@@ -1658,6 +1638,22 @@ h1 { font-weight: 900; }
 .linked-form .row .input { flex: 1; min-width: 140px; }
 .linked-form .hint { font-size: 0.78rem; font-weight: 600; color: var(--text-3); }
 
+/* ---------- 22b. الملف الشخصي ---------- */
+.profile-form { display: grid; gap: 8px; padding: 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 16px; }
+.profile-form label { font-size: 0.82rem; font-weight: 800; color: var(--text-2); }
+.profile-form .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-form .row .input { flex: 1; min-width: 160px; }
+.profile-form .hint { font-size: 0.76rem; font-weight: 600; color: var(--text-3); line-height: 1.8; }
+.profile-rows { display: grid; gap: 10px; }
+.profile-rows .linked-row { margin-bottom: 0; }
+.profile-value { font-size: 0.86rem; font-weight: 800; color: var(--text); white-space: nowrap; }
+.profile-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.profile-stat { padding: 14px 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); text-align: center; }
+.profile-stat b { display: block; font-size: 1.25rem; font-weight: 900; color: var(--teal); line-height: 1.2; margin-bottom: 2px; }
+[data-theme='dark'] .profile-stat b { color: var(--gold-light); }
+.profile-stat span { font-size: 0.74rem; font-weight: 700; color: var(--text-3); }
+.profile-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
 .table { width: 100%; font-size: 0.84rem; font-weight: 600; text-align: start; min-width: 460px; }
 .table th { text-align: start; padding: 11px 14px; background: var(--surface-2); font-weight: 800; color: var(--text-2); font-size: 0.78rem; white-space: nowrap; }
@@ -1807,13 +1803,14 @@ dialog.modal::backdrop { background: rgba(6, 22, 29, 0.62); backdrop-filter: blu
   .stats-strip { grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 20px; }
   .stat-item:nth-child(3) { border-inline-start: 0; }
   .stat-item:nth-child(n + 3) { border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 16px; }
-  .steps-grid, .testimonials-grid { grid-template-columns: 1fr; }
+  .steps-grid { grid-template-columns: 1fr; }
   .pricing-grid { grid-template-columns: 1fr; max-width: 480px; margin-inline: auto; gap: 32px; }
   .price-card.is-featured { transform: none; }
   .lesson-layout { grid-template-columns: minmax(0, 1fr); }
   .lesson-aside { position: static; }
   .auth-layout { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
   .account-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-stats { grid-template-columns: repeat(2, 1fr); }
   .admin-stats { grid-template-columns: repeat(2, 1fr); }
   .planner-form { grid-template-columns: 1fr 1fr; }
   .planner-form .btn { grid-column: 1 / -1; }

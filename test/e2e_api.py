@@ -94,6 +94,31 @@ check('csrf meta present', bool(csrf))
 
 check('tg-next meta present, old tg-state meta gone', ('name="tg-next"' in raw) and ('tg-state' not in raw))
 
+# 8b. profile page (الملف الشخصي) + no fake testimonials on the home page
+st, home_raw, _ = req('GET', '/')
+check('home has no fake testimonials', all(n not in home_raw for n in ('فيصل الدوسري', 'رهف العتيبي', 'عمر الزهراني')) and 'testimonials-grid' not in home_raw)
+
+st, raw, _ = req('GET', '/profile')
+check('profile page ok', st == 200 and 'الملف الشخصي' in raw and 'عبدالله القحطاني' in raw and 'ملخص النشاط' in raw, str(st))
+check('header avatar chip links to profile', 'href="/profile" class="user-chip"' in raw)
+
+def profile_post(data):
+    body = urllib.parse.urlencode(data).encode()
+    r = urllib.request.Request(BASE + '/profile', data=body, headers={'Content-Type': 'application/x-www-form-urlencoded'}, method='POST')
+    with opener.open(r) as resp:
+        return resp.status, resp.read().decode(), resp.geturl()
+
+st, raw, url = profile_post({'_csrf': csrf, 'name': '12345'})
+check('profile rejects invalid name', 'error=name' in url, url)
+st, raw, url = profile_post({'_csrf': csrf, 'name': 'عبدالله بن محمد القحطاني'})
+check('profile saves valid name', 'saved=1' in url, url)
+st, raw, _ = req('GET', '/profile?saved=1')
+check('profile shows saved banner and new name', 'تم حفظ التعديلات بنجاح' in raw and 'عبدالله بن محمد القحطاني' in raw, str(st))
+st, raw, url = profile_post({'_csrf': csrf, 'name': 'عبدالله القحطاني'})
+check('profile restores name', 'saved=1' in url, url)
+st, raw, _ = req('GET', '/profile')
+check('profile stats reflect activity so far', 'دروس مكتملة' in raw and 'اختبارات مكتملة' in raw)
+
 # 7. reuse code (account page already captured above) -> fails (with session CSRF; replay without CSRF is blocked even earlier)
 st, raw, _ = req('POST', '/api/auth/otp/verify', {'phone': STUDENT, 'code': code, 'name': 'عبدالله القحطاني'}, {'X-CSRF-Token': csrf})
 check('otp single-use', st == 400 and j(raw).get('code') in ('OTP_USED', 'OTP_MISSING'), f'{st} {raw[:150]}')

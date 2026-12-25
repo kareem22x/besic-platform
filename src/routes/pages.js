@@ -5,7 +5,7 @@ const config = require('../config');
 const { db, SUBJECTS } = require('../db');
 const { canAccessLesson, destroySession } = require('../services/auth');
 const { requirePageAuth, noStore } = require('../middleware/security');
-const { safeNext, safeEqual } = require('../utils/helpers');
+const { safeNext, safeEqual, isValidName, cleanName } = require('../utils/helpers');
 const { maskPhone } = require('../utils/phone');
 
 const router = express.Router();
@@ -238,6 +238,58 @@ router.get('/account', noStore, requirePageAuth, (req, res) => {
     linked: ['telegram', 'phone'].includes(req.query.linked) ? req.query.linked : '',
     maskedPhone: maskPhone(req.user.phone),
   });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Profile (الملف الشخصي)                                             */
+/* ------------------------------------------------------------------ */
+function profileData(req) {
+  const userId = req.user.id;
+  const percents = db
+    .prepare('SELECT score, total FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL')
+    .all(userId)
+    .map((a) => (a.total ? Math.round((a.score / a.total) * 100) : 0));
+  const plan = db.prepare('SELECT name FROM plans WHERE code = ?').get(req.user.effectivePlan);
+  const row = db.prepare('SELECT last_login_at FROM users WHERE id = ?').get(userId);
+
+  return {
+    progress: getProgress(userId),
+    activity: {
+      attempts: percents.length,
+      best: percents.length ? Math.max(...percents) : 0,
+      avg: percents.length ? Math.round(percents.reduce((s, v) => s + v, 0) / percents.length) : 0,
+      plans: db.prepare('SELECT COUNT(*) AS c FROM study_plans WHERE user_id = ?').get(userId).c,
+      orders: db.prepare('SELECT COUNT(*) AS c FROM orders WHERE user_id = ?').get(userId).c,
+    },
+    planName: plan ? plan.name : 'الباقة المجانية',
+    maskedPhone: maskPhone(req.user.phone),
+    lastLoginAt: row ? row.last_login_at : null,
+  };
+}
+
+router.get('/profile', noStore, requirePageAuth, (req, res) => {
+  res.render('profile', {
+    page: 'profile',
+    title: 'الملف الشخصي | خلك بيسك',
+    description: 'بيانات حسابك وإحصاءاتك في منصة خلك بيسك.',
+    ...profileData(req),
+    saved: req.query.saved === '1',
+    error: req.query.error === 'name' ? 'الاسم غير صالح: أدخل حرفين على الأقل، حروف فقط بدون أرقام أو رموز.' : '',
+  });
+});
+
+router.post('/profile', noStore, requirePageAuth, (req, res) => {
+  if (!req.session || !safeEqual(String(req.body._csrf || ''), req.session.csrfToken)) {
+    return res.status(403).render('forbidden', {
+      page: 'profile',
+      title: 'غير مصرح | خلك بيسك',
+      description: '',
+    });
+  }
+  const name = cleanName(req.body.name);
+  if (!isValidName(name)) return res.redirect('/profile?error=name');
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.user.id);
+  return res.redirect('/profile?saved=1');
 });
 
 /* ------------------------------------------------------------------ */

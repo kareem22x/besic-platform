@@ -23,7 +23,7 @@
       </button>
 
       <% if (user) { %>
-        <a href="/account" class="user-chip" title="حسابي">
+        <a href="/profile" class="user-chip" title="الملف الشخصي" aria-label="الملف الشخصي">
           <span class="avatar" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
           <span class="user-chip-name"><%= user.name.split(/\s+/)[0] %></span>
           <% if (user.isPaid) { %><span class="plan-dot" title="مشترك في باقة مدفوعة"></span><% } %>
@@ -55,7 +55,8 @@
           <span class="avatar" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
           <span><%= user.name %></span>
         </div>
-        <a href="/account" class="btn btn-outline btn-block"><%- icon('user') %> حسابي</a>
+        <a href="/profile" class="btn btn-outline btn-block"><%- icon('user') %> الملف الشخصي</a>
+        <a href="/account" class="btn btn-ghost btn-block"><%- icon('chart') %> حسابي ولوحة التقدم</a>
         <% if (user.isAdmin) { %>
           <a href="/admin" class="btn btn-ghost btn-block"><%- icon('settings') %> لوحة الإدارة</a>
         <% } %>

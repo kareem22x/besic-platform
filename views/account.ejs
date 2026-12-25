@@ -30,6 +30,7 @@
         </div>
       </div>
       <div class="account-head-actions">
+        <a href="/profile" class="btn btn-outline" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#fff"><%- icon('user') %> الملف الشخصي</a>
         <% if (!user.isPaid) { %>
           <a href="/pricing" class="btn btn-gold"><%- icon('sparkles') %> ترقية الباقة</a>
         <% } %>
@@ -116,7 +117,7 @@
       </section>
 
       <!-- ================= طرق الدخول ================= -->
-      <section class="panel">
+      <section class="panel" id="linked">
         <div class="panel-head">
           <h2><%- icon('shield') %> طرق الدخول المرتبطة</h2>
         </div>
