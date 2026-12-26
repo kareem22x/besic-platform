@@ -3,6 +3,7 @@
 const app = require('./app');
 const config = require('./config');
 const db = require('./db');
+const telegram = require('./services/telegram');
 
 db.ready()
   .then(() => {
@@ -25,6 +26,16 @@ db.ready()
 
     const timer = setInterval(() => db.cleanupExpired(), 60 * 60 * 1000);
     timer.unref();
+
+    // Background Telegram poller: confirms /start <token> even if the browser stopped polling
+    // (background tab, closed page, slow network). Serverless (Vercel) keeps polling from the status endpoint.
+    if (config.telegram.enabled && !config.isVercel) {
+      const poll = () => telegram.pollOnce().catch(() => {});
+      const poller = setInterval(poll, 2500);
+      poller.unref();
+      poll();
+      telegram.setCommands().catch(() => {});
+    }
 
     function shutdown() {
       server.close(() => process.exit(0));

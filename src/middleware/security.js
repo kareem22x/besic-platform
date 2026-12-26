@@ -86,7 +86,7 @@ const otpRequestLimiter = makeLimiter(10 * 60 * 1000, 30, 'محاولات كثي
 const otpVerifyLimiter = makeLimiter(10 * 60 * 1000, 60, 'محاولات تحقق كثيرة، حاول بعد 10 دقائق.');
 const telegramLimiter = makeLimiter(10 * 60 * 1000, 30, 'محاولات كثيرة، حاول بعد قليل.');
 // The browser polls the login status every ~2s for up to 10 minutes.
-const telegramStatusLimiter = makeLimiter(10 * 60 * 1000, 420, 'عدد كبير من الاستعلامات، انتظر قليلاً.');
+const telegramStatusLimiter = makeLimiter(10 * 60 * 1000, 900, 'عدد كبير من الاستعلامات، انتظر قليلاً.');
 const reviewLimiter = makeLimiter(10 * 60 * 1000, 10, 'أرسلت تقييمات كثيرة، حاول بعد قليل.');
 
 /**

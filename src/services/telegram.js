@@ -152,6 +152,23 @@ async function processUpdate(update, replyFn = sendReply) {
 }
 
 /**
+ * Unknown tokens (not in this instance's DB) are held for a grace period so another instance sharing the
+ * same bot can claim them. Holds never block later updates in the batch: they are processed immediately
+ * and the offset is only pinned back to the earliest still-held update so it gets re-delivered next poll.
+ */
+async function loadHolds() {
+  try {
+    const raw = (await getState('tg_holds')) || (await getState('tg_hold'));
+    const parsed = JSON.parse(raw || '[]');
+    if (Array.isArray(parsed)) return parsed.filter((h) => h && typeof h.id === 'number' && typeof h.at === 'number');
+    if (parsed && typeof parsed.id === 'number') return [{ id: parsed.id, at: Number(parsed.at) || Date.now() }];
+  } catch (_) {
+    /* ignore malformed state */
+  }
+  return [];
+}
+
+/**
  * Fetch new updates from Telegram once and process them. Safe to call from every status poll:
  * concurrent calls collapse, and calls within `minPollIntervalMs` are skipped.
  */
@@ -165,18 +182,18 @@ async function pollOnce() {
     const offset = Number((await getState('tg_offset')) || 0);
     const params = { timeout: 0, allowed_updates: ['message'] };
     if (offset > 0) params.offset = offset;
-    const updates = await callApi('getUpdates', params, 6000);
+    const updates = (await callApi('getUpdates', params, 6000)) || [];
 
+    const startedAt = Date.now();
+    let holds = (await loadHolds()).filter((h) => h.id >= offset && startedAt - h.at < 60 * 60 * 1000);
+    let holdsChanged = false;
     let nextOffset = offset;
-    let hold = null;
-    try {
-      hold = JSON.parse((await getState('tg_hold')) || 'null');
-    } catch (_) {
-      hold = null;
-    }
+    let blockedBy = null;
 
-    for (const update of updates || []) {
+    for (const update of updates) {
       const updateId = update && update.update_id;
+      if (typeof updateId !== 'number') continue;
+      const held = holds.find((h) => h.id === updateId);
       let result;
       try {
         result = await processUpdate(update);
@@ -186,30 +203,37 @@ async function pollOnce() {
       }
 
       if (result.action === 'missing') {
-        const t = Date.now();
-        if (!hold || hold.id !== updateId) {
-          hold = { id: updateId, at: t };
-          await setState('tg_hold', JSON.stringify(hold));
-          break; // don't confirm yet — another instance may own this token
+        if (!held) {
+          // First time we see this token: hold it (another instance may own it) but keep processing the rest.
+          holds.push({ id: updateId, at: Date.now() });
+          holdsChanged = true;
+          if (blockedBy == null || updateId < blockedBy) blockedBy = updateId;
+          continue;
         }
-        if (t - hold.at < UNKNOWN_GRACE_MS) break;
+        if (Date.now() - held.at < UNKNOWN_GRACE_MS) {
+          if (blockedBy == null || updateId < blockedBy) blockedBy = updateId;
+          continue;
+        }
         // Still unclaimed after the grace period: genuinely stale link — tell the user and move on.
         await sendReply(result.chatId, 'انتهت صلاحية الرابط. اطلب رابطاً جديداً من صفحة تسجيل الدخول في الموقع.');
-        await clearState('tg_hold');
-        hold = null;
-        nextOffset = updateId + 1;
-        continue;
+        holds = holds.filter((h) => h.id !== updateId);
+        holdsChanged = true;
+      } else if (held) {
+        holds = holds.filter((h) => h.id !== updateId);
+        holdsChanged = true;
       }
 
-      if (hold && hold.id === updateId) {
-        await clearState('tg_hold');
-        hold = null;
-      }
-      if (typeof updateId === 'number' && updateId >= nextOffset) nextOffset = updateId + 1;
+      if (blockedBy == null && updateId >= nextOffset) nextOffset = updateId + 1;
     }
 
+    if (blockedBy != null) nextOffset = blockedBy; // keep held updates (and anything after) for re-delivery
+    if (holdsChanged) {
+      if (holds.length) await setState('tg_holds', JSON.stringify(holds));
+      else await clearState('tg_holds');
+      await clearState('tg_hold'); // legacy single-hold key
+    }
     if (nextOffset !== offset) await setState('tg_offset', nextOffset);
-    return { polled: true, count: (updates || []).length };
+    return { polled: true, count: updates.length, held: holds.length };
   } catch (err) {
     console.warn('[telegram] getUpdates failed:', err.message);
     return { polled: false, error: err.message };

@@ -9,7 +9,7 @@
     "dev": "node --watch src/server.js",
     "db:setup": "node src/scripts/db-setup.js",
     "reset-db": "node src/scripts/reset-db.js",
-    "test": "node --test test/unit.test.js",
+    "test": "node --test test/unit.test.js test/telegram-poll.test.js",
     "test:e2e": "node test/e2e.mjs",
     "smoke": "node test/smoke.mjs"
   },
