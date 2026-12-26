@@ -1,0 +1,96 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('user-plus') %> إضافة طالب يدوياً</h2>
+    <span class="muted small">يمكن للطالب لاحقاً الدخول برقم جواله عبر رمز التحقق</span>
+  </div>
+  <form method="post" action="/admin/students/create" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="new-name">الاسم الكامل *</label>
+      <input class="input" id="new-name" name="name" maxlength="60" required placeholder="مثال: عبدالله القحطاني">
+    </div>
+    <div class="field">
+      <label for="new-phone">رقم الجوال (اختياري)</label>
+      <input class="input" id="new-phone" name="phone" maxlength="14" placeholder="05XXXXXXXX" dir="ltr">
+    </div>
+    <div class="field">
+      <label for="new-plan">الباقة</label>
+      <select class="input" id="new-plan" name="plan_code">
+        <% plans.forEach((p) => { %><option value="<%= p.code %>"><%= p.name %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="new-exp">انتهاء الباقة (اختياري)</label>
+      <input class="input" id="new-exp" name="plan_expires_at" type="date">
+    </div>
+    <div class="field">
+      <label for="new-role">الصلاحية</label>
+      <select class="input" id="new-role" name="role">
+        <option value="student">طالب</option>
+        <option value="admin">مشرف</option>
+      </select>
+    </div>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('plus', 'icon icon-sm') %> إضافة الطالب</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('users') %> الطلاب <span class="count-pill"><%= formatNumber(total) %></span></h2>
+    <form method="get" action="/admin/students" class="search-form">
+      <input class="input" type="search" name="q" value="<%= q %>" placeholder="ابحث بالاسم أو الجوال أو تلجرام...">
+      <button type="submit" class="btn btn-outline btn-sm"><%- icon('search', 'icon icon-sm') %> بحث</button>
+      <% if (q) { %><a href="/admin/students" class="btn btn-ghost btn-sm">مسح</a><% } %>
+    </form>
+  </div>
+
+  <% if (users.length === 0) { %>
+    <p class="muted small">لا يوجد طلاب مطابقون.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>الطالب</th><th>الجوال</th><th>تلجرام</th><th>الباقة</th><th>المحاولات</th><th>التسجيل</th><th>الحالة</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% users.forEach((u) => { %>
+            <tr class="<%= u.is_blocked ? 'is-blocked' : '' %>">
+              <td>
+                <b><%= u.name %></b>
+                <% if (u.role === 'admin') { %><span class="badge badge-gold">مشرف</span><% } %>
+              </td>
+              <td dir="ltr"><%= u.phone || '—' %></td>
+              <td dir="ltr"><%= u.telegram_username ? '@' + u.telegram_username : (u.telegram_id ? 'مربوط' : '—') %></td>
+              <td>
+                <span class="badge <%= u.plan_code !== 'free' ? 'badge-success' : '' %>"><%= planNames[u.plan_code] || 'مجاني' %></span>
+                <% if (u.plan_expires_at) { %><small class="muted block">حتى <%= formatDate(u.plan_expires_at) %></small><% } %>
+              </td>
+              <td class="num"><%= formatNumber(u.attempts_count) %></td>
+              <td><%= formatDate(u.created_at) %></td>
+              <td>
+                <% if (u.is_blocked) { %><span class="badge badge-danger">موقوف</span><% } else { %><span class="badge badge-success">نشط</span><% } %>
+              </td>
+              <td class="row-actions">
+                <a href="/admin/students/<%= u.id %>" class="btn btn-outline btn-xs"><%- icon('edit', 'icon icon-xs') %> تعديل</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <% if (pages > 1) { %>
+      <div class="pagination">
+        <% if (pageNum > 1) { %><a class="btn btn-ghost btn-sm" href="/admin/students?page=<%= pageNum - 1 %>&q=<%= encodeURIComponent(q) %>">السابق</a><% } %>
+        <span class="muted small">صفحة <%= pageNum %> من <%= pages %></span>
+        <% if (pageNum < pages) { %><a class="btn btn-ghost btn-sm" href="/admin/students?page=<%= pageNum + 1 %>&q=<%= encodeURIComponent(q) %>">التالي</a><% } %>
+      </div>
+    <% } %>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

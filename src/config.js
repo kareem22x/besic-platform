@@ -64,6 +64,21 @@ const config = {
   host: explicitHost || (injectedPort ? '0.0.0.0' : process.env.HOST || '127.0.0.1'),
   dbFile: process.env.DB_FILE ? path.resolve(ROOT, process.env.DB_FILE) : path.join(dataDir, 'besic.db'),
 
+  // PostgreSQL / Supabase (الإنتاج). عند تركه فارغاً يُستخدم SQLite محلياً.
+  databaseUrl: (process.env.DATABASE_URL || '').trim(),
+
+  // Supabase Storage لرفع الملفات (اختياري؛ بدونه تُحفظ الملفات محلياً في public/uploads).
+  supabase: {
+    url: (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+    serviceKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    bucket: (process.env.SUPABASE_BUCKET || 'files').trim(),
+    get configured() {
+      return Boolean(this.url && this.serviceKey);
+    },
+  },
+  uploadDir: path.join(ROOT, 'public', 'uploads'),
+  uploadMaxBytes: Number(process.env.UPLOAD_MAX_MB || 4) * 1024 * 1024,
+
   sessionSecret,
   otpSecret,
   sessionCookie: 'besic_sid',

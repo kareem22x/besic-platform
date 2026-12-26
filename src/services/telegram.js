@@ -9,14 +9,10 @@
  * 4) المتصفح يستعلم عن حالة الطلب، وعند التأكيد يُنشأ/يُربط الحساب وتُفتح الجلسة.
  *
  * لا يحتاج إعداد نطاق في BotFather، ويعمل على أي نطاق (localhost، Vercel، خادم خاص).
- *
- * ملاحظة تعدد النسخ: إن كان البوت يعمل مع أكثر من نسخة من الموقع (مثلاً محلياً وعلى
- * Vercel) فإن النسخة التي لا تعرف الرمز لا تؤكّد التحديث في تلجرام ولا تردّ عليه،
- * بل تتركه لإحدى عشرة ثانية كي تلتقطه النسخة المالكة للطلب — فلا يضيع الدخول.
  */
 
 const config = require('../config');
-const { db } = require('../db');
+const db = require('../db');
 const { randomToken, cleanName } = require('../utils/helpers');
 
 const API_BASE = config.telegram.apiBase;
@@ -45,34 +41,34 @@ async function callApi(method, payload, timeoutMs = 8000) {
   return data.result;
 }
 
-function getState(key) {
-  const row = db.prepare('SELECT value FROM app_state WHERE key = ?').get(key);
+async function getState(key) {
+  const row = await db.get('SELECT value FROM app_state WHERE key = ?', [key]);
   return row ? row.value : null;
 }
 
-function setState(key, value) {
-  db.prepare(
-    'INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-  ).run(key, String(value));
+async function setState(key, value) {
+  await db.run('INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, String(value)]);
 }
 
-function clearState(key) {
-  db.prepare('DELETE FROM app_state WHERE key = ?').run(key);
+async function clearState(key) {
+  await db.run('DELETE FROM app_state WHERE key = ?', [key]);
 }
 
 /** Create a pending Telegram login request. userId is set only when linking to a signed-in account. */
-function createLoginRequest(userId) {
+async function createLoginRequest(userId) {
   const token = randomToken(24); // 48 hex chars — fits Telegram's 64-char start payload limit
   const now = Date.now();
+  const createdAt = new Date(now).toISOString();
   const expiresAt = new Date(now + REQUEST_TTL_MS).toISOString();
 
-  db.prepare('DELETE FROM tg_login_requests WHERE expires_at <= ?').run(new Date(now - 24 * 3600 * 1000).toISOString());
-  db.prepare('INSERT INTO tg_login_requests (token, purpose, user_id, expires_at) VALUES (?, ?, ?, ?)').run(
+  await db.run('DELETE FROM tg_login_requests WHERE expires_at <= ?', [new Date(now - 24 * 3600 * 1000).toISOString()]);
+  await db.run('INSERT INTO tg_login_requests (token, purpose, user_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', [
     token,
     userId ? 'link' : 'login',
     userId || null,
-    expiresAt
-  );
+    createdAt,
+    expiresAt,
+  ]);
 
   return {
     token,
@@ -83,9 +79,9 @@ function createLoginRequest(userId) {
   };
 }
 
-function getRequest(token) {
+async function getRequest(token) {
   if (typeof token !== 'string' || !/^[a-f0-9]{48}$/.test(token)) return null;
-  return db.prepare('SELECT * FROM tg_login_requests WHERE token = ?').get(token) || null;
+  return (await db.get('SELECT * FROM tg_login_requests WHERE token = ?', [token])) || null;
 }
 
 async function sendReply(chatId, text) {
@@ -123,14 +119,12 @@ async function processUpdate(update, replyFn = sendReply) {
     return { handled: true, action: 'invalid' };
   }
 
-  const request = getRequest(payload);
+  const request = await getRequest(payload);
   if (!request) {
     // Unknown token: this request may belong to another instance sharing the same bot.
-    // Stay silent and let pollOnce() hold the update for a grace period.
     return { handled: true, action: 'missing', chatId: msg.chat.id };
   }
   if (request.status !== 'pending') {
-    // Already confirmed/consumed (e.g. a repeated update) — stay quiet instead of replying twice.
     return { handled: true, action: 'already' };
   }
   if (new Date(request.expires_at).getTime() <= Date.now()) {
@@ -139,13 +133,12 @@ async function processUpdate(update, replyFn = sendReply) {
   }
 
   const name = cleanName(`${from.first_name || ''} ${from.last_name || ''}`.trim() || from.username || 'طالب تلجرام');
-  const changed = db
-    .prepare(
-      `UPDATE tg_login_requests
-       SET status = 'confirmed', telegram_id = ?, telegram_username = ?, telegram_name = ?, confirmed_at = ?
-       WHERE token = ? AND status = 'pending'`
-    )
-    .run(String(from.id), from.username || null, name, new Date().toISOString(), payload);
+  const changed = await db.run(
+    `UPDATE tg_login_requests
+     SET status = 'confirmed', telegram_id = ?, telegram_username = ?, telegram_name = ?, confirmed_at = ?
+     WHERE token = ? AND status = 'pending'`,
+    [String(from.id), from.username || null, name, new Date().toISOString(), payload]
+  );
 
   if (changed.changes !== 1) return { handled: true, action: 'already' };
 
@@ -169,7 +162,7 @@ async function pollOnce() {
   polling = true;
   lastPollAt = now;
   try {
-    const offset = Number(getState('tg_offset') || 0);
+    const offset = Number((await getState('tg_offset')) || 0);
     const params = { timeout: 0, allowed_updates: ['message'] };
     if (offset > 0) params.offset = offset;
     const updates = await callApi('getUpdates', params, 6000);
@@ -177,7 +170,7 @@ async function pollOnce() {
     let nextOffset = offset;
     let hold = null;
     try {
-      hold = JSON.parse(getState('tg_hold') || 'null');
+      hold = JSON.parse((await getState('tg_hold')) || 'null');
     } catch (_) {
       hold = null;
     }
@@ -196,26 +189,26 @@ async function pollOnce() {
         const t = Date.now();
         if (!hold || hold.id !== updateId) {
           hold = { id: updateId, at: t };
-          setState('tg_hold', JSON.stringify(hold));
+          await setState('tg_hold', JSON.stringify(hold));
           break; // don't confirm yet — another instance may own this token
         }
         if (t - hold.at < UNKNOWN_GRACE_MS) break;
         // Still unclaimed after the grace period: genuinely stale link — tell the user and move on.
         await sendReply(result.chatId, 'انتهت صلاحية الرابط. اطلب رابطاً جديداً من صفحة تسجيل الدخول في الموقع.');
-        clearState('tg_hold');
+        await clearState('tg_hold');
         hold = null;
         nextOffset = updateId + 1;
         continue;
       }
 
       if (hold && hold.id === updateId) {
-        clearState('tg_hold');
+        await clearState('tg_hold');
         hold = null;
       }
       if (typeof updateId === 'number' && updateId >= nextOffset) nextOffset = updateId + 1;
     }
 
-    if (nextOffset !== offset) setState('tg_offset', nextOffset);
+    if (nextOffset !== offset) await setState('tg_offset', nextOffset);
     return { polled: true, count: (updates || []).length };
   } catch (err) {
     console.warn('[telegram] getUpdates failed:', err.message);

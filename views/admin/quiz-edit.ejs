@@ -1,0 +1,155 @@
+<%- include('partials/top') %>
+
+<div class="admin-back"><a href="/admin/quizzes" class="link small"><%- icon('arrow-right', 'icon icon-sm') %> رجوع إلى المحاكيات</a></div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('settings') %> إعدادات المحاكي</h2>
+    <% if (quiz.is_published) { %><a href="/quizzes/<%= quiz.id %>" target="_blank" rel="noopener" class="link small"><%- icon('external', 'icon icon-sm') %> معاينة في الموقع</a><% } %>
+  </div>
+  <form method="post" action="/admin/quizzes/<%= quiz.id %>" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field field-wide">
+      <label for="qz-title">عنوان المحاكي *</label>
+      <input class="input" id="qz-title" name="title" value="<%= quiz.title %>" maxlength="160" required>
+    </div>
+    <div class="field">
+      <label for="qz-subject">المادة</label>
+      <select class="input" id="qz-subject" name="subject_id">
+        <option value="">شامل (بدون مادة)</option>
+        <% subjects.forEach((s) => { %><option value="<%= s.id %>" <%= quiz.subject_id === s.id ? 'selected' : '' %>><%= s.title %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="qz-duration">المدة (دقائق)</label>
+      <input class="input" id="qz-duration" name="duration_min" type="number" min="1" max="600" value="<%= quiz.duration_min %>">
+    </div>
+    <div class="field">
+      <label for="qz-pass">نسبة النجاح %</label>
+      <input class="input" id="qz-pass" name="pass_percent" type="number" min="0" max="100" value="<%= quiz.pass_percent %>">
+    </div>
+    <div class="field field-wide">
+      <label for="qz-desc">الوصف</label>
+      <input class="input" id="qz-desc" name="description" value="<%= quiz.description %>" maxlength="500">
+    </div>
+    <div class="field">
+      <label class="check-row"><input type="checkbox" name="is_published" value="1" <%= quiz.is_published ? 'checked' : '' %>> منشور</label>
+    </div>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('save', 'icon icon-sm') %> حفظ الإعدادات</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('plus') %> إضافة سؤال جديد</h2>
+    <span class="muted small">اختر الإجابة الصحيحة من القائمة</span>
+  </div>
+  <form method="post" action="/admin/quizzes/<%= quiz.id %>/questions" class="question-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="nq-text">نص السؤال *</label>
+      <textarea class="input" id="nq-text" name="question" rows="2" maxlength="2000" required placeholder="اكتب السؤال هنا..."></textarea>
+    </div>
+    <div class="options-grid">
+      <div class="field"><label for="nq-o0">الخيار 1 *</label><input class="input" id="nq-o0" name="option0" maxlength="300" required></div>
+      <div class="field"><label for="nq-o1">الخيار 2 *</label><input class="input" id="nq-o1" name="option1" maxlength="300" required></div>
+      <div class="field"><label for="nq-o2">الخيار 3</label><input class="input" id="nq-o2" name="option2" maxlength="300"></div>
+      <div class="field"><label for="nq-o3">الخيار 4</label><input class="input" id="nq-o3" name="option3" maxlength="300"></div>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="nq-correct">الإجابة الصحيحة *</label>
+        <select class="input" id="nq-correct" name="correct_index">
+          <option value="0">الخيار 1</option>
+          <option value="1">الخيار 2</option>
+          <option value="2">الخيار 3</option>
+          <option value="3">الخيار 4</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="nq-order">الترتيب</label>
+        <input class="input" id="nq-order" name="sort_order" type="number" value="0">
+      </div>
+      <div class="field field-wide">
+        <label for="nq-exp">شرح الإجابة (يظهر بعد الاختيار)</label>
+        <textarea class="input" id="nq-exp" name="explanation" rows="2" maxlength="1000" placeholder="اشرح لماذا هذه الإجابة صحيحة..."></textarea>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary"><%- icon('plus', 'icon icon-sm') %> إضافة السؤال</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('clipboard') %> الأسئلة <span class="count-pill"><%= questions.length %></span></h2>
+  </div>
+  <% if (questions.length === 0) { %>
+    <p class="muted small">لم تُضف أسئلة بعد. أضف أول سؤال من النموذج أعلاه.</p>
+  <% } else { %>
+    <div class="entity-list">
+      <% questions.forEach((q, qi) => { %>
+        <details class="entity-item">
+          <summary>
+            <span class="lesson-num"><%= qi + 1 %></span>
+            <span class="entity-main">
+              <b><%= q.question %></b>
+              <small>الإجابة الصحيحة: <%= q.options[q.correct_index] || '—' %></small>
+            </span>
+            <span class="entity-caret"><%- icon('chevron-down', 'icon icon-sm') %></span>
+          </summary>
+          <div class="entity-body">
+            <form method="post" action="/admin/questions/<%= q.id %>" class="question-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="field">
+                <label>نص السؤال *</label>
+                <textarea class="input" name="question" rows="2" maxlength="2000" required><%= q.question %></textarea>
+              </div>
+              <div class="options-grid">
+                <% q.optionsPadded.forEach((opt, oi) => { %>
+                  <div class="field">
+                    <label>الخيار <%= oi + 1 %><%= oi < 2 ? ' *' : '' %></label>
+                    <input class="input" name="option<%= oi %>" value="<%= opt %>" maxlength="300" <%= oi < 2 ? 'required' : '' %>>
+                  </div>
+                <% }) %>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>الإجابة الصحيحة *</label>
+                  <select class="input" name="correct_index">
+                    <% [0, 1, 2, 3].forEach((oi) => { %><option value="<%= oi %>" <%= q.correct_index === oi ? 'selected' : '' %>>الخيار <%= oi + 1 %></option><% }) %>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>الترتيب</label>
+                  <input class="input" name="sort_order" type="number" value="<%= q.sort_order %>">
+                </div>
+                <div class="field field-wide">
+                  <label>شرح الإجابة</label>
+                  <textarea class="input" name="explanation" rows="2" maxlength="1000"><%= q.explanation %></textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm"><%- icon('save', 'icon icon-sm') %> حفظ السؤال</button>
+            </form>
+            <form method="post" action="/admin/questions/<%= q.id %>/delete" data-confirm="حذف هذا السؤال؟" class="entity-delete">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-danger btn-xs"><%- icon('trash', 'icon icon-xs') %> حذف السؤال</button>
+            </form>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<section class="panel panel-danger">
+  <div class="panel-head"><h2><%- icon('trash') %> حذف المحاكي</h2></div>
+  <p class="muted small">سيتم حذف المحاكي وجميع أسئلته ونتائجه المرتبطة به.</p>
+  <form method="post" action="/admin/quizzes/<%= quiz.id %>/delete" data-confirm="حذف المحاكي «<%= quiz.title %>» وجميع أسئلته؟">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button type="submit" class="btn btn-danger btn-sm"><%- icon('trash', 'icon icon-sm') %> حذف المحاكي نهائياً</button>
+  </form>
+</section>
+
+<%- include('partials/bottom') %>

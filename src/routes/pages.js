@@ -1,16 +1,15 @@
 'use strict';
 
 const express = require('express');
-const config = require('../config');
-const { db, SUBJECTS } = require('../db');
+const crypto = require('crypto');
+const db = require('../db');
 const { canAccessLesson, destroySession } = require('../services/auth');
-const { requirePageAuth, noStore } = require('../middleware/security');
-const { safeNext, safeEqual, isValidName, cleanName } = require('../utils/helpers');
+const { requirePageAuth, verifyFormCsrf, noStore } = require('../middleware/security');
+const { safeNext, safeEqual, isValidName, cleanName, ah } = require('../utils/helpers');
 const { maskPhone } = require('../utils/phone');
+const { renderContent } = require('../utils/markdown');
 
 const router = express.Router();
-
-const SUBJECT_KEYS = ['math', 'physics', 'chemistry', 'biology'];
 
 function parseJson(text, fallback) {
   try {
@@ -20,169 +19,305 @@ function parseJson(text, fallback) {
   }
 }
 
-function subjectLabel(key) {
-  const s = SUBJECTS.find((x) => x.key === key);
-  return s ? s.label : 'شامل';
+function durationLabel(min) {
+  const m = Number(min || 0);
+  if (!m) return '';
+  if (m < 60) return `${m} دقيقة`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r ? `${h} س ${r} د` : `${h} ساعة`;
 }
 
-function getProgress(userId) {
-  const total = db.prepare('SELECT COUNT(*) AS c FROM lessons').get().c;
+function videoEmbed(url) {
+  const u = String(url || '').trim();
+  if (!u) return '';
+  const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(u);
+  if (yt) return { type: 'iframe', src: `https://www.youtube-nocookie.com/embed/${yt[1]}` };
+  if (/^https?:\/\//.test(u)) return { type: 'link', src: u };
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Shared data helpers                                                */
+/* ------------------------------------------------------------------ */
+async function progressStats(userId) {
+  const total = Number((await db.get('SELECT COUNT(*) AS c FROM lessons WHERE is_published = 1')).c || 0);
   const done = userId
-    ? db.prepare('SELECT COUNT(*) AS c FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id WHERE lp.user_id = ?').get(userId).c
+    ? Number(
+        (
+          await db.get(
+            'SELECT COUNT(*) AS c FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id WHERE lp.user_id = ? AND l.is_published = 1',
+            [userId]
+          )
+        ).c || 0
+      )
     : 0;
   return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 
-function completedLessonIds(userId) {
+async function completedLessonIds(userId) {
   if (!userId) return new Set();
-  return new Set(db.prepare('SELECT lesson_id FROM lesson_progress WHERE user_id = ?').all(userId).map((r) => r.lesson_id));
+  const rows = await db.all('SELECT lesson_id FROM lesson_progress WHERE user_id = ?', [userId]);
+  return new Set(rows.map((r) => r.lesson_id));
 }
 
-function decorateLessons(rows, user) {
-  const done = completedLessonIds(user ? user.id : null);
+function decorateLessons(rows, user, doneSet) {
   return rows.map((l) => ({
     ...l,
-    completed: done.has(l.id),
+    completed: doneSet.has(l.id),
     locked: !canAccessLesson(user, l),
   }));
 }
 
+async function reviewSummary() {
+  const row = await db.get('SELECT COUNT(*) AS c, AVG(stars) AS avg FROM reviews WHERE is_approved = 1');
+  const count = Number(row.c || 0);
+  const avg = count ? Math.round(Number(row.avg) * 10) / 10 : 0;
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const rows = await db.all('SELECT stars, COUNT(*) AS c FROM reviews WHERE is_approved = 1 GROUP BY stars');
+  for (const r of rows) dist[Number(r.stars)] = Number(r.c);
+  return { count, avg, dist };
+}
+
+async function siteStats() {
+  const [users, lessons, quizzes, files, subjects, attempts, review] = await Promise.all([
+    db.get('SELECT COUNT(*) AS c FROM users'),
+    db.get('SELECT COUNT(*) AS c FROM lessons WHERE is_published = 1'),
+    db.get('SELECT COUNT(*) AS c FROM quizzes WHERE is_published = 1'),
+    db.get('SELECT COUNT(*) AS c FROM files WHERE is_published = 1'),
+    db.get('SELECT COUNT(*) AS c FROM subjects WHERE is_published = 1'),
+    db.get('SELECT COUNT(*) AS c FROM quiz_attempts WHERE finished_at IS NOT NULL'),
+    reviewSummary(),
+  ]);
+  return {
+    users: Number(users.c || 0),
+    lessons: Number(lessons.c || 0),
+    quizzes: Number(quizzes.c || 0),
+    files: Number(files.c || 0),
+    subjects: Number(subjects.c || 0),
+    attempts: Number(attempts.c || 0),
+    rating: review.avg,
+    reviews: review.count,
+  };
+}
+
 /* ------------------------------------------------------------------ */
-/*  Home                                                               */
+/*  Home (landing)                                                     */
 /* ------------------------------------------------------------------ */
-router.get('/', (req, res) => {
-  const rows = db.prepare('SELECT * FROM lessons ORDER BY sort_order').all();
-  const lessons = decorateLessons(rows, req.user);
-  const subjectCards = SUBJECTS.map((s) => ({
-    ...s,
-    count: lessons.filter((l) => l.subject === s.key).length,
-    freeCount: lessons.filter((l) => l.subject === s.key && l.is_free).length,
-  }));
+router.get('/', ah(async (req, res) => {
+  const [stats, review, subjects, quizzes, files, reviews] = await Promise.all([
+    siteStats(),
+    reviewSummary(),
+    db.all(
+      `SELECT s.*, (SELECT COUNT(*) FROM lessons l WHERE l.subject_id = s.id AND l.is_published = 1) AS lessons_count
+       FROM subjects s WHERE s.is_published = 1 ORDER BY s.sort_order, s.title`
+    ),
+    db.all(
+      `SELECT q.*, s.title AS subject_title, s.color AS subject_color, s.icon AS subject_icon,
+              (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS questions_count
+       FROM quizzes q LEFT JOIN subjects s ON s.id = q.subject_id
+       WHERE q.is_published = 1 ORDER BY q.created_at DESC LIMIT 3`
+    ),
+    db.all(
+      `SELECT f.*, s.title AS subject_title FROM files f LEFT JOIN subjects s ON s.id = f.subject_id
+       WHERE f.is_published = 1 ORDER BY f.created_at DESC LIMIT 4`
+    ),
+    db.all(
+      `SELECT r.*, u.telegram_username AS tg FROM reviews r LEFT JOIN users u ON u.id = r.user_id
+       WHERE r.is_approved = 1 ORDER BY r.created_at DESC LIMIT 6`
+    ),
+  ]);
+
+  let myReview = null;
+  if (req.user) myReview = await db.get('SELECT * FROM reviews WHERE user_id = ?', [req.user.id]);
 
   res.render('index', {
     page: 'home',
-    title: 'منصة خلك بيسك | طريقك للـ 100% في التحصيلي',
-    description: 'منصة عربية لتبسيط مناهج التحصيلي في الرياضيات والفيزياء والكيمياء والأحياء عبر ملخصات بصرية، محاكي اختبار، وخطة مذاكرة ذكية.',
-    lessons,
-    featured: lessons.filter((l) => l.is_free),
-    subjectCards,
-    stats: {
-      lessons: lessons.length,
-      freeLessons: lessons.filter((l) => l.is_free).length,
-      questions: db.prepare('SELECT COUNT(*) AS c FROM questions').get().c,
-      subjects: SUBJECTS.length,
-    },
-    progress: getProgress(req.user ? req.user.id : null),
+    title: `${res.locals.site.site_name} | ${res.locals.site.site_tagline}`,
+    description: res.locals.site.hero_subtitle,
+    stats,
+    review,
+    subjects: subjects.map((s) => ({ ...s, lessons_count: Number(s.lessons_count || 0) })),
+    quizzes: quizzes.map((q) => ({ ...q, questions_count: Number(q.questions_count || 0) })),
+    files,
+    reviews,
+    myReview,
+    reviewSent: req.query.review === 'pending',
   });
-});
+}));
 
 /* ------------------------------------------------------------------ */
-/*  Courses list                                                       */
+/*  Subjects                                                           */
 /* ------------------------------------------------------------------ */
-router.get('/courses', (req, res) => {
-  const subject = SUBJECT_KEYS.includes(req.query.subject) ? req.query.subject : 'all';
-  const rows =
-    subject === 'all'
-      ? db.prepare('SELECT * FROM lessons ORDER BY sort_order').all()
-      : db.prepare('SELECT * FROM lessons WHERE subject = ? ORDER BY sort_order').all(subject);
-  const lessons = decorateLessons(rows, req.user);
+router.get('/subjects', ah(async (req, res) => {
+  const subjects = await db.all(
+    `SELECT s.*, (SELECT COUNT(*) FROM lessons l WHERE l.subject_id = s.id AND l.is_published = 1) AS lessons_count
+     FROM subjects s WHERE s.is_published = 1 ORDER BY s.sort_order, s.title`
+  );
+  res.render('subjects', {
+    page: 'subjects',
+    title: `المواد الدراسية | ${res.locals.site.site_name}`,
+    description: 'تصفح مواد التحصيلي: الرياضيات، الفيزياء، الكيمياء، الأحياء وغيرها.',
+    subjects: subjects.map((s) => ({ ...s, lessons_count: Number(s.lessons_count || 0) })),
+  });
+}));
 
-  res.render('courses', {
-    page: 'courses',
-    title: 'المسارات والشروحات | خلك بيسك',
-    description: 'اختر مسارك الدراسي: الرياضيات، الفيزياء، الكيمياء، والأحياء مع ملخصات تفاعلية لكل درس.',
+router.get('/subjects/:id', ah(async (req, res, next) => {
+  const subject = await db.get('SELECT * FROM subjects WHERE id = ? AND is_published = 1', [req.params.id]);
+  if (!subject) return next();
+
+  const [lessons, quizzes, files, done] = await Promise.all([
+    db.all('SELECT * FROM lessons WHERE subject_id = ? AND is_published = 1 ORDER BY sort_order, created_at', [subject.id]),
+    db.all(
+      `SELECT q.*, (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS questions_count
+       FROM quizzes q WHERE q.subject_id = ? AND q.is_published = 1 ORDER BY q.created_at DESC`,
+      [subject.id]
+    ),
+    db.all('SELECT * FROM files WHERE subject_id = ? AND is_published = 1 ORDER BY created_at DESC', [subject.id]),
+    completedLessonIds(req.user ? req.user.id : null),
+  ]);
+
+  res.render('subject', {
+    page: 'subjects',
+    title: `${subject.title} | ${res.locals.site.site_name}`,
+    description: subject.description,
     subject,
-    lessons,
-    subjectCards: SUBJECTS.map((s) => ({ ...s, count: db.prepare('SELECT COUNT(*) AS c FROM lessons WHERE subject = ?').get(s.key).c })),
-    progress: getProgress(req.user ? req.user.id : null),
+    lessons: decorateLessons(lessons, req.user, done),
+    quizzes: quizzes.map((q) => ({ ...q, questions_count: Number(q.questions_count || 0) })),
+    files,
+    progress: await progressStats(req.user ? req.user.id : null),
   });
-});
+}));
 
 /* ------------------------------------------------------------------ */
 /*  Lesson detail                                                      */
 /* ------------------------------------------------------------------ */
-router.get('/courses/:slug', (req, res, next) => {
-  const lesson = db.prepare('SELECT * FROM lessons WHERE slug = ?').get(req.params.slug);
+router.get('/lessons/:id', ah(async (req, res, next) => {
+  const lesson = await db.get('SELECT * FROM lessons WHERE id = ? AND is_published = 1', [req.params.id]);
   if (!lesson) return next();
 
+  const subject = lesson.subject_id ? await db.get('SELECT * FROM subjects WHERE id = ?', [lesson.subject_id]) : null;
   const locked = !canAccessLesson(req.user, lesson);
-  const all = db.prepare('SELECT id, slug, title, subject_label FROM lessons ORDER BY sort_order').all();
-  const idx = all.findIndex((l) => l.id === lesson.id);
   const completed = req.user
-    ? Boolean(db.prepare('SELECT 1 AS x FROM lesson_progress WHERE user_id = ? AND lesson_id = ?').get(req.user.id, lesson.id))
+    ? Boolean(await db.get('SELECT 1 AS x FROM lesson_progress WHERE user_id = ? AND lesson_id = ?', [req.user.id, lesson.id]))
     : false;
 
+  const siblings = lesson.subject_id
+    ? await db.all('SELECT id, title FROM lessons WHERE subject_id = ? AND is_published = 1 ORDER BY sort_order, created_at', [lesson.subject_id])
+    : await db.all('SELECT id, title FROM lessons WHERE subject_id IS NULL AND is_published = 1 ORDER BY sort_order, created_at');
+  const idx = siblings.findIndex((l) => l.id === lesson.id);
+
+  const files = locked ? [] : await db.all('SELECT * FROM files WHERE lesson_id = ? AND is_published = 1', [lesson.id]);
+
   res.render('lesson', {
-    page: 'courses',
-    title: `${lesson.title} | خلك بيسك`,
+    page: 'subjects',
+    title: `${lesson.title} | ${res.locals.site.site_name}`,
     description: lesson.summary,
     lesson,
-    content: locked ? [] : parseJson(lesson.content_json, []),
+    subject,
     locked,
     completed,
-    prev: idx > 0 ? all[idx - 1] : null,
-    nextLesson: idx >= 0 && idx < all.length - 1 ? all[idx + 1] : null,
-    progress: getProgress(req.user ? req.user.id : null),
+    html: locked ? '' : renderContent(lesson.content),
+    video: locked ? null : videoEmbed(lesson.video_url),
+    files,
+    prev: idx > 0 ? siblings[idx - 1] : null,
+    nextLesson: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
+    durationLabel: durationLabel(lesson.duration_min),
   });
-});
+}));
 
 /* ------------------------------------------------------------------ */
-/*  Quiz simulator                                                     */
+/*  Quizzes (محاكيات الاختبار)                                         */
 /* ------------------------------------------------------------------ */
-router.get('/quiz', (req, res) => {
-  const initialSubject = ['all', ...SUBJECT_KEYS].includes(req.query.subject) ? req.query.subject : 'all';
-  const counts = Object.fromEntries(
-    SUBJECTS.map((s) => [s.key, db.prepare('SELECT COUNT(*) AS c FROM questions WHERE subject = ?').get(s.key).c])
+router.get('/quizzes', ah(async (req, res) => {
+  const quizzes = await db.all(
+    `SELECT q.*, s.title AS subject_title, s.color AS subject_color, s.icon AS subject_icon,
+            (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS questions_count
+     FROM quizzes q LEFT JOIN subjects s ON s.id = q.subject_id
+     WHERE q.is_published = 1 ORDER BY q.created_at DESC`
   );
-  res.render('quiz', {
-    page: 'quiz',
-    title: 'محاكي اختبار التحصيلي | خلك بيسك',
-    description: 'تدرّب على أسئلة التحصيلي بمؤقت زمني وحل تفصيلي لكل سؤال، وتُحفظ نتائجك في حسابك.',
-    initialSubject,
-    subjects: SUBJECTS,
-    counts,
-    totalQuestions: db.prepare('SELECT COUNT(*) AS c FROM questions').get().c,
-    secondsPerQuestion: 45,
+  const attempts = req.user
+    ? await db.all('SELECT quiz_id, MAX(score) AS best, COUNT(*) AS tries, MAX(total) AS total FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL GROUP BY quiz_id', [req.user.id])
+    : [];
+  const bestByQuiz = Object.fromEntries(attempts.map((a) => [a.quiz_id, { best: Number(a.best), total: Number(a.total), tries: Number(a.tries) }]));
+
+  res.render('quizzes', {
+    page: 'quizzes',
+    title: `محاكيات الاختبار | ${res.locals.site.site_name}`,
+    description: 'محاكيات اختبار واقعية بمؤقت زمني وحل تفصيلي لكل سؤال.',
+    quizzes: quizzes.map((q) => ({ ...q, questions_count: Number(q.questions_count || 0), best: bestByQuiz[q.id] || null })),
   });
-});
+}));
+
+router.get('/quizzes/:id', ah(async (req, res, next) => {
+  const quiz = await db.get('SELECT * FROM quizzes WHERE id = ? AND is_published = 1', [req.params.id]);
+  if (!quiz) return next();
+  const subject = quiz.subject_id ? await db.get('SELECT * FROM subjects WHERE id = ?', [quiz.subject_id]) : null;
+  const count = Number((await db.get('SELECT COUNT(*) AS c FROM quiz_questions WHERE quiz_id = ?', [quiz.id])).c || 0);
+
+  res.render('quiz', {
+    page: 'quizzes',
+    title: `${quiz.title} | ${res.locals.site.site_name}`,
+    description: quiz.description,
+    quiz,
+    subject,
+    questionsCount: count,
+    durationLabel: durationLabel(quiz.duration_min),
+  });
+}));
 
 /* ------------------------------------------------------------------ */
-/*  Study planner                                                      */
+/*  Files library                                                      */
 /* ------------------------------------------------------------------ */
-router.get('/planner', (req, res) => {
-  const savedPlans = req.user
-    ? db.prepare('SELECT days, hours, created_at FROM study_plans WHERE user_id = ? ORDER BY id DESC LIMIT 3').all(req.user.id)
-    : [];
-  res.render('planner', {
-    page: 'planner',
-    title: 'خطة المذاكرة الذكية | خلك بيسك',
-    description: 'ولّد خطة مذاكرة متوازنة للمواد الأربع حسب الأيام المتبقية لاختبارك وساعات مذاكرتك اليومية.',
-    savedPlans,
+router.get('/files', ah(async (req, res) => {
+  const subjectId = typeof req.query.subject === 'string' ? req.query.subject : '';
+  const rows = await db.all(
+    `SELECT f.*, s.title AS subject_title, s.color AS subject_color, s.icon AS subject_icon
+     FROM files f LEFT JOIN subjects s ON s.id = f.subject_id
+     WHERE f.is_published = 1 ${subjectId ? 'AND f.subject_id = ?' : ''}
+     ORDER BY f.created_at DESC`,
+    subjectId ? [subjectId] : []
+  );
+  const subjects = await db.all('SELECT id, title FROM subjects WHERE is_published = 1 ORDER BY sort_order, title');
+
+  res.render('files', {
+    page: 'files',
+    title: `الملفات والملخصات | ${res.locals.site.site_name}`,
+    description: 'ملفات PDF وملخصات ومراجعات جاهزة للتحميل.',
+    files: rows,
+    subjects,
+    subjectId,
   });
-});
+}));
+
+router.get('/files/:id/download', ah(async (req, res, next) => {
+  const file = await db.get('SELECT * FROM files WHERE id = ? AND is_published = 1', [req.params.id]);
+  if (!file || !file.file_url) return next();
+  await db.run('UPDATE files SET downloads = downloads + 1 WHERE id = ?', [file.id]);
+  return res.redirect(302, file.file_url);
+}));
 
 /* ------------------------------------------------------------------ */
 /*  Pricing                                                            */
 /* ------------------------------------------------------------------ */
-router.get('/pricing', (req, res) => {
-  const plans = db.prepare('SELECT * FROM plans ORDER BY sort_order').all().map((p) => ({
+router.get('/pricing', ah(async (req, res) => {
+  const plans = (await db.all('SELECT * FROM plans ORDER BY sort_order')).map((p) => ({
     ...p,
     features: parseJson(p.features_json, []),
   }));
   const pendingByPlan = {};
   if (req.user) {
-    for (const o of db.prepare("SELECT * FROM orders WHERE user_id = ? AND status = 'pending' ORDER BY id DESC").all(req.user.id)) {
-      if (!pendingByPlan[o.plan_code]) pendingByPlan[o.plan_code] = o;
-    }
+    const orders = await db.all("SELECT * FROM orders WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC", [req.user.id]);
+    for (const o of orders) if (!pendingByPlan[o.plan_code]) pendingByPlan[o.plan_code] = o;
   }
   res.render('pricing', {
     page: 'pricing',
-    title: 'الباقات والاشتراك | خلك بيسك',
+    title: `الباقات والاشتراك | ${res.locals.site.site_name}`,
     description: 'اختر الباقة المناسبة: مجانية للتجربة، باقة التأسيس، أو الباقة الشاملة VIP.',
     plans,
     pendingByPlan,
   });
-});
+}));
 
 /* ------------------------------------------------------------------ */
 /*  Login                                                              */
@@ -190,10 +325,9 @@ router.get('/pricing', (req, res) => {
 router.get('/login', noStore, (req, res) => {
   const next = safeNext(req.query.next, '/account');
   if (req.user) return res.redirect(next);
-
   res.render('login', {
     page: 'login',
-    title: 'تسجيل الدخول | خلك بيسك',
+    title: `تسجيل الدخول | ${res.locals.site.site_name}`,
     description: 'سجّل الدخول برقم جوالك السعودي عبر رمز التحقق أو بحساب تلجرام.',
     next,
   });
@@ -202,134 +336,120 @@ router.get('/login', noStore, (req, res) => {
 /* ------------------------------------------------------------------ */
 /*  Account                                                            */
 /* ------------------------------------------------------------------ */
-router.get('/account', noStore, requirePageAuth, (req, res) => {
+router.get('/account', noStore, requirePageAuth, ah(async (req, res) => {
   const userId = req.user.id;
-  const lessons = decorateLessons(db.prepare('SELECT * FROM lessons ORDER BY sort_order').all(), req.user);
-  const attempts = db
-    .prepare('SELECT * FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 8')
-    .all(userId)
-    .map((a) => ({
-      ...a,
-      percent: a.total ? Math.round((a.score / a.total) * 100) : 0,
-      label: subjectLabel(a.subject),
-    }));
-  const orders = db
-    .prepare(
-      `SELECT o.*, p.name AS plan_name FROM orders o JOIN plans p ON p.code = o.plan_code
-       WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 10`
-    )
-    .all(userId);
-  const planInfo = Object.fromEntries(
-    db.prepare('SELECT code, name, price, period FROM plans').all().map((p) => [p.code, p])
-  );
-  const savedPlans = db.prepare('SELECT days, hours, created_at FROM study_plans WHERE user_id = ? ORDER BY id DESC LIMIT 3').all(userId);
+  const [done, allLessons, attempts, orders, review, plan] = await Promise.all([
+    completedLessonIds(userId),
+    db.all('SELECT * FROM lessons WHERE is_published = 1 ORDER BY sort_order, created_at'),
+    db.all('SELECT * FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 10', [userId]),
+    db.all(
+      `SELECT o.*, p.name AS plan_name FROM orders o LEFT JOIN plans p ON p.code = o.plan_code
+       WHERE o.user_id = ? ORDER BY o.created_at DESC LIMIT 10`,
+      [userId]
+    ),
+    db.get('SELECT * FROM reviews WHERE user_id = ?', [userId]),
+    db.get('SELECT name FROM plans WHERE code = ?', [req.user.effectivePlan]),
+  ]);
+
+  const lessons = decorateLessons(allLessons, req.user, done);
+  const attemptsView = attempts.map((a) => ({
+    ...a,
+    percent: a.total ? Math.round((a.score / a.total) * 100) : 0,
+  }));
 
   res.render('account', {
     page: 'account',
-    title: 'حسابي | خلك بيسك',
+    title: `حسابي | ${res.locals.site.site_name}`,
     description: 'إدارة حسابك وتقدمك الدراسي واشتراكاتك.',
     lessons,
     completedLessons: lessons.filter((l) => l.completed),
-    attempts,
+    attempts: attemptsView,
     orders,
-    planInfo,
-    savedPlans,
-    progress: getProgress(userId),
+    review,
+    progress: await progressStats(userId),
     linked: ['telegram', 'phone'].includes(req.query.linked) ? req.query.linked : '',
     maskedPhone: maskPhone(req.user.phone),
+    planName: plan ? plan.name : req.user.effectivePlan === 'free' ? 'الباقة المجانية' : req.user.effectivePlan,
   });
-});
+}));
 
 /* ------------------------------------------------------------------ */
-/*  Profile (الملف الشخصي)                                             */
+/*  Profile                                                            */
 /* ------------------------------------------------------------------ */
-function profileData(req) {
+async function profileData(req) {
   const userId = req.user.id;
-  const percents = db
-    .prepare('SELECT score, total FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL')
-    .all(userId)
-    .map((a) => (a.total ? Math.round((a.score / a.total) * 100) : 0));
-  const plan = db.prepare('SELECT name FROM plans WHERE code = ?').get(req.user.effectivePlan);
-  const row = db.prepare('SELECT last_login_at FROM users WHERE id = ?').get(userId);
-
+  const [attempts, plan, orders, review] = await Promise.all([
+    db.all('SELECT score, total FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL', [userId]),
+    db.get('SELECT name FROM plans WHERE code = ?', [req.user.effectivePlan]),
+    db.get('SELECT COUNT(*) AS c FROM orders WHERE user_id = ?', [userId]),
+    db.get('SELECT * FROM reviews WHERE user_id = ?', [userId]),
+  ]);
+  const percents = attempts.map((a) => (a.total ? Math.round((a.score / a.total) * 100) : 0));
   return {
-    progress: getProgress(userId),
+    progress: await progressStats(userId),
     activity: {
       attempts: percents.length,
       best: percents.length ? Math.max(...percents) : 0,
       avg: percents.length ? Math.round(percents.reduce((s, v) => s + v, 0) / percents.length) : 0,
-      plans: db.prepare('SELECT COUNT(*) AS c FROM study_plans WHERE user_id = ?').get(userId).c,
-      orders: db.prepare('SELECT COUNT(*) AS c FROM orders WHERE user_id = ?').get(userId).c,
+      orders: Number(orders.c || 0),
     },
     planName: plan ? plan.name : 'الباقة المجانية',
     maskedPhone: maskPhone(req.user.phone),
-    lastLoginAt: row ? row.last_login_at : null,
+    lastLoginAt: req.user.lastLoginAt,
+    review,
   };
 }
 
-router.get('/profile', noStore, requirePageAuth, (req, res) => {
+router.get('/profile', noStore, requirePageAuth, ah(async (req, res) => {
   res.render('profile', {
     page: 'profile',
-    title: 'الملف الشخصي | خلك بيسك',
-    description: 'بيانات حسابك وإحصاءاتك في منصة خلك بيسك.',
-    ...profileData(req),
+    title: `الملف الشخصي | ${res.locals.site.site_name}`,
+    description: 'بيانات حسابك وإحصاءاتك.',
+    ...(await profileData(req)),
     saved: req.query.saved === '1',
     error: req.query.error === 'name' ? 'الاسم غير صالح: أدخل حرفين على الأقل، حروف فقط بدون أرقام أو رموز.' : '',
   });
-});
+}));
 
-router.post('/profile', noStore, requirePageAuth, (req, res) => {
-  if (!req.session || !safeEqual(String(req.body._csrf || ''), req.session.csrfToken)) {
-    return res.status(403).render('forbidden', {
-      page: 'profile',
-      title: 'غير مصرح | خلك بيسك',
-      description: '',
-    });
-  }
+router.post('/profile', noStore, requirePageAuth, verifyFormCsrf, ah(async (req, res) => {
   const name = cleanName(req.body.name);
   if (!isValidName(name)) return res.redirect('/profile?error=name');
-  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.user.id);
+  await db.run('UPDATE users SET name = ? WHERE id = ?', [name, req.user.id]);
   return res.redirect('/profile?saved=1');
-});
+}));
 
 /* ------------------------------------------------------------------ */
-/*  Admin                                                              */
+/*  Reviews — students submit a rating (approved by admin)             */
 /* ------------------------------------------------------------------ */
-router.get('/admin', noStore, requirePageAuth, (req, res) => {
-  if (!req.user.isAdmin) {
-    return res.status(403).render('forbidden', {
-      page: 'admin',
-      title: 'غير مصرح | خلك بيسك',
-      description: '',
-    });
+router.post('/reviews', noStore, requirePageAuth, verifyFormCsrf, ah(async (req, res) => {
+  const stars = Math.max(1, Math.min(5, Number(req.body.stars) || 0));
+  const comment = String(req.body.comment || '').trim().slice(0, 600);
+  const label = String(req.body.label || '').trim().slice(0, 40);
+  if (!stars || comment.length < 5) return res.redirect('/?review=invalid#reviews');
+
+  const existing = await db.get('SELECT id FROM reviews WHERE user_id = ?', [req.user.id]);
+  const now = new Date().toISOString();
+  if (existing) {
+    await db.run('UPDATE reviews SET stars = ?, comment = ?, label = ?, is_approved = 0, created_at = ? WHERE id = ?', [
+      stars,
+      comment,
+      label,
+      now,
+      existing.id,
+    ]);
+  } else {
+    await db.run('INSERT INTO reviews (id, user_id, name, label, stars, comment, is_approved, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)', [
+      crypto.randomBytes(8).toString('hex'),
+      req.user.id,
+      req.user.name,
+      label,
+      stars,
+      comment,
+      now,
+    ]);
   }
-
-  const pendingOrders = db
-    .prepare(
-      `SELECT o.*, u.name AS user_name, u.phone AS user_phone, u.telegram_username AS user_tg, p.name AS plan_name
-       FROM orders o JOIN users u ON u.id = o.user_id JOIN plans p ON p.code = o.plan_code
-       WHERE o.status = 'pending' ORDER BY o.id ASC`
-    )
-    .all();
-  const stats = {
-    users: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
-    paidUsers: db.prepare("SELECT COUNT(*) AS c FROM users WHERE plan_code != 'free' AND plan_expires_at > ?").get(new Date().toISOString()).c,
-    attempts: db.prepare('SELECT COUNT(*) AS c FROM quiz_attempts WHERE finished_at IS NOT NULL').get().c,
-    pending: pendingOrders.length,
-  };
-  const recentUsers = db.prepare('SELECT * FROM users ORDER BY id DESC LIMIT 10').all();
-  const planNames = Object.fromEntries(db.prepare('SELECT code, name FROM plans').all().map((p) => [p.code, p.name]));
-
-  res.render('admin', {
-    page: 'admin',
-    title: 'لوحة الإدارة | خلك بيسك',
-    description: '',
-    pendingOrders,
-    stats,
-    recentUsers,
-    planNames,
-  });
-});
+  return res.redirect('/?review=pending#reviews');
+}));
 
 /* ------------------------------------------------------------------ */
 /*  Static legal pages                                                 */
@@ -337,27 +457,27 @@ router.get('/admin', noStore, requirePageAuth, (req, res) => {
 router.get('/privacy', (req, res) => {
   res.render('privacy', {
     page: 'privacy',
-    title: 'سياسة الخصوصية | خلك بيسك',
-    description: 'كيف نجمع بياناتك ونستخدمها ونحميها في منصة خلك بيسك.',
+    title: `سياسة الخصوصية | ${res.locals.site.site_name}`,
+    description: 'كيف نجمع بياناتك ونستخدمها ونحميها.',
   });
 });
 
 router.get('/terms', (req, res) => {
   res.render('terms', {
     page: 'terms',
-    title: 'الشروط والأحكام | خلك بيسك',
-    description: 'شروط استخدام منصة خلك بيسك والباقات والاشتراكات.',
+    title: `الشروط والأحكام | ${res.locals.site.site_name}`,
+    description: 'شروط استخدام المنصة والباقات والاشتراكات.',
   });
 });
 
 /* ------------------------------------------------------------------ */
 /*  Logout (form POST with CSRF token)                                 */
 /* ------------------------------------------------------------------ */
-router.post('/logout', (req, res) => {
+router.post('/logout', ah(async (req, res) => {
   if (req.user && req.session && safeEqual(String(req.body._csrf || ''), req.session.csrfToken)) {
-    destroySession(req, res);
+    await destroySession(req, res);
   }
   res.redirect('/');
-});
+}));
 
 module.exports = router;

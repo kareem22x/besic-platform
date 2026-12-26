@@ -1,0 +1,60 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('card') %> الطلبات والاشتراكات</h2>
+    <div class="filter-row">
+      <a href="/admin/orders" class="chip-filter <%= !status ? 'is-active' : '' %>">الكل</a>
+      <a href="/admin/orders?status=pending" class="chip-filter <%= status === 'pending' ? 'is-active' : '' %>">معلّقة</a>
+      <a href="/admin/orders?status=approved" class="chip-filter <%= status === 'approved' ? 'is-active' : '' %>">مفعّلة</a>
+      <a href="/admin/orders?status=rejected" class="chip-filter <%= status === 'rejected' ? 'is-active' : '' %>">مرفوضة</a>
+    </div>
+  </div>
+
+  <% if (orders.length === 0) { %>
+    <p class="muted small">لا توجد طلبات.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>رقم الطلب</th><th>الطالب</th><th>الباقة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+          <% orders.forEach((o) => { %>
+            <tr>
+              <td><bdi dir="ltr"><%= o.ref %></bdi></td>
+              <td>
+                <a class="link" href="/admin/students/<%= o.user_id %>"><%= o.user_name || '—' %></a>
+                <small class="muted block" dir="ltr"><%= o.user_phone || (o.user_tg ? '@' + o.user_tg : '') %></small>
+              </td>
+              <td><%= o.plan_name || o.plan_code %></td>
+              <td class="num"><%= formatNumber(o.amount) %> ريال</td>
+              <td><%= formatDateTime(o.created_at) %></td>
+              <td>
+                <span class="badge <%= o.status === 'approved' ? 'badge-success' : o.status === 'pending' ? 'badge-gold' : 'badge-danger' %>">
+                  <%= o.status === 'approved' ? 'مفعّل' : o.status === 'pending' ? 'معلّق' : 'مرفوض' %>
+                </span>
+              </td>
+              <td class="row-actions">
+                <% if (o.status === 'pending') { %>
+                  <form method="post" action="/admin/orders/<%= o.id %>" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="action" value="approve">
+                    <button type="submit" class="btn btn-success btn-xs"><%- icon('check', 'icon icon-xs') %> تفعيل</button>
+                  </form>
+                  <form method="post" action="/admin/orders/<%= o.id %>" class="inline-form" data-confirm="رفض طلب <%= o.ref %>؟">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="action" value="reject">
+                    <button type="submit" class="btn btn-ghost btn-xs">رفض</button>
+                  </form>
+                <% } else { %>
+                  <small class="muted"><%= o.reviewed_at ? formatDate(o.reviewed_at) : '' %></small>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

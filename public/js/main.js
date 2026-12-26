@@ -2,6 +2,7 @@
   'use strict';
 
   var root = document.documentElement;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- الوضع الليلي ---------- */
   document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
@@ -34,6 +35,93 @@
       if (window.innerWidth > 1080) closeMenu();
     });
   }
+
+  /* ---------- هيدر عند التمرير ---------- */
+  var header = document.getElementById('site-header');
+  if (header) {
+    var onScroll = function () {
+      header.classList.toggle('is-scrolled', window.scrollY > 12);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  /* ---------- ظهور العناصر عند التمرير (Reveal) ---------- */
+  var revealEls = document.querySelectorAll('.reveal');
+  if (revealEls.length) {
+    if (reduceMotion || !('IntersectionObserver' in window)) {
+      revealEls.forEach(function (el) { el.classList.add('in'); });
+    } else {
+      var revealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.05, rootMargin: '0px 0px -20px 0px' });
+      revealEls.forEach(function (el) { revealObserver.observe(el); });
+    }
+  }
+
+  /* ---------- عدّادات الأرقام ---------- */
+  function animateCount(el) {
+    var target = parseFloat(el.getAttribute('data-count') || '0');
+    if (!isFinite(target)) return;
+    var decimals = parseInt(el.getAttribute('data-decimals') || '0', 10) || 0;
+    var duration = 1400;
+    var start = null;
+
+    function format(val) {
+      var fixed = val.toFixed(decimals);
+      var parts = fixed.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.join('.');
+    }
+
+    if (reduceMotion) {
+      el.textContent = format(target);
+      return;
+    }
+
+    function step(ts) {
+      if (!start) start = ts;
+      var progress = Math.min((ts - start) / duration, 1);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = format(target * eased);
+      if (progress < 1) requestAnimationFrame(step);
+      else el.textContent = format(target);
+    }
+    requestAnimationFrame(step);
+  }
+
+  var counters = document.querySelectorAll('[data-count]');
+  if (counters.length) {
+    if (!('IntersectionObserver' in window)) {
+      counters.forEach(animateCount);
+    } else {
+      var countObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            animateCount(entry.target);
+            countObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.4 });
+      counters.forEach(function (el) { countObserver.observe(el); });
+    }
+  }
+
+  /* ---------- تأكيد النماذج (data-confirm) ---------- */
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || !form.matches || !form.matches('form[data-confirm]')) return;
+    var msg = form.getAttribute('data-confirm') || 'هل أنت متأكد؟';
+    if (!window.confirm(msg)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 
   /* ---------- التنبيهات ---------- */
   var stack = document.getElementById('toast-stack');

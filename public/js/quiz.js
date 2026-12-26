@@ -1,328 +1,339 @@
 (function () {
   'use strict';
+
   var B = window.Besic;
   var app = document.getElementById('quiz-app');
   if (!B || !app) return;
 
-  var els = {
-    tabs: app.querySelectorAll('[data-quiz-subject]'),
-    badge: document.getElementById('quiz-badge'),
-    counter: document.getElementById('quiz-counter'),
-    timer: document.getElementById('quiz-timer'),
-    timerText: document.getElementById('quiz-timer-text'),
-    score: document.getElementById('quiz-score'),
-    progress: document.getElementById('quiz-progress'),
-    start: document.getElementById('quiz-start'),
-    startTitle: document.getElementById('quiz-start-title'),
-    startDesc: document.getElementById('quiz-start-desc'),
-    ruleCount: document.getElementById('rule-count'),
-    startBtn: document.getElementById('quiz-start-btn'),
-    loading: document.getElementById('quiz-loading'),
-    step: document.getElementById('quiz-step'),
-    question: document.getElementById('quiz-question'),
-    options: document.getElementById('quiz-options'),
-    explain: document.getElementById('quiz-explain'),
-    explainIcon: document.getElementById('quiz-explain-icon'),
-    explainTitle: document.getElementById('quiz-explain-title'),
-    explainText: document.getElementById('quiz-explain-text'),
-    nextBtn: document.getElementById('quiz-next-btn'),
-    nextLabel: document.getElementById('quiz-next-label'),
-    result: document.getElementById('quiz-result'),
-    resultBadge: document.getElementById('result-badge'),
-    resultDesc: document.getElementById('result-desc'),
-    resultPercent: document.getElementById('result-percent'),
-    resultFraction: document.getElementById('result-fraction'),
-    resultNote: document.getElementById('result-save-note'),
-    retryBtn: document.getElementById('quiz-retry-btn'),
-  };
+  var quizId = app.dataset.quizId;
+  var passPercent = Number(app.dataset.pass || 50);
+  var canSave = app.dataset.saved === '1';
 
-  var LABELS = { all: 'شامل', math: 'الرياضيات', physics: 'الفيزياء', chemistry: 'الكيمياء', biology: 'الأحياء' };
-  var SECONDS_PER_Q = Number(app.dataset.secondsPerQuestion) || 45;
+  var startPanel = document.getElementById('quiz-start');
+  var stagePanel = document.getElementById('quiz-stage');
+  var resultPanel = document.getElementById('quiz-result');
+  var beginBtn = document.getElementById('quiz-begin-btn');
+
+  var progressText = document.getElementById('quiz-progress-text');
+  var progressFill = document.getElementById('quiz-progress-fill');
+  var timerBox = document.getElementById('quiz-timer');
+  var timerLabel = timerBox ? timerBox.querySelector('b') : null;
+  var questionText = document.getElementById('quiz-question-text');
+  var optionsBox = document.getElementById('quiz-options');
+  var feedbackBox = document.getElementById('quiz-feedback');
+  var nextBtn = document.getElementById('quiz-next-btn');
+
+  var LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
+  var CIRC = 326.7;
 
   var state = {
-    subject: app.dataset.initialSubject || 'all',
-    attempt: null,
+    attemptId: null,
     questions: [],
-    total: 0,
     index: 0,
+    total: 0,
     score: 0,
     answered: false,
-    finished: false,
-    loading: false,
-    timer: null,
-    deadline: 0,
+    seconds: 0,
+    endsAt: 0,
+    timerId: null,
+    finishing: false,
   };
 
-  function show(el) { el.hidden = false; }
-  function hide(el) { el.hidden = true; }
-  function letter(i) { return ['أ', 'ب', 'ج', 'د'][i] || String(i + 1); }
-  function pad(n) { return String(n).padStart(2, '0'); }
-  function fmt(sec) { sec = Math.max(0, sec); return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60); }
-
-  function activeCount() {
-    var tab = app.querySelector('[data-quiz-subject="' + state.subject + '"] .count');
-    return tab ? Number(tab.textContent) || 0 : 0;
-  }
-
-  function updateStartInfo() {
-    var count = activeCount();
-    els.ruleCount.textContent = count + ' أسئلة';
-    els.startTitle.textContent = state.subject === 'all'
-      ? 'جاهز تبدأ الاختبار الشامل؟'
-      : 'جاهز تبدأ اختبار ' + (LABELS[state.subject] || '') + '؟';
-    els.startDesc.textContent =
-      'يتكون الاختبار من ' + count + ' أسئلة تُعرض بترتيب عشوائي. الوقت المخصص ' +
-      Math.ceil((count * SECONDS_PER_Q) / 60) + ' دقائق (' + SECONDS_PER_Q + ' ثانية لكل سؤال)، وبعد كل إجابة يظهر الحل التفصيلي.';
-    els.counter.textContent = '—';
-    els.timerText.textContent = '00:00';
-    els.timer.classList.remove('is-low');
-    els.score.textContent = '0';
-    els.progress.style.width = '0%';
-  }
-
-  function setSubject(subject) {
-    state.subject = subject;
-    els.tabs.forEach(function (t) {
-      var active = t.dataset.quizSubject === subject;
-      t.classList.toggle('is-active', active);
-      t.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    els.badge.textContent = LABELS[subject] || subject;
-    updateStartInfo();
-  }
-
-  /* ---------- المؤقت (الخادم هو المرجع النهائي لانتهاء الوقت) ---------- */
-  function stopTimer() {
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
+  function clearTimer() {
+    if (state.timerId) {
+      clearInterval(state.timerId);
+      state.timerId = null;
     }
   }
 
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
   function tick() {
-    if (!state.attempt || state.finished) return;
-    var left = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
-    els.timerText.textContent = fmt(left);
-    els.timer.classList.toggle('is-low', left <= 30);
+    var left = (state.endsAt - Date.now()) / 1000;
+    if (timerLabel) timerLabel.textContent = fmtTime(left);
+    if (timerBox) timerBox.classList.toggle('is-low', left <= 30);
     if (left <= 0) {
-      stopTimer();
+      clearTimer();
       finishQuiz(true);
     }
   }
 
   function startTimer(seconds) {
-    stopTimer();
-    state.deadline = Date.now() + seconds * 1000;
-    tick();
-    state.timer = setInterval(tick, 500);
+    state.seconds = seconds;
+    state.endsAt = Date.now() + seconds * 1000;
+    if (timerLabel) timerLabel.textContent = fmtTime(seconds);
+    clearTimer();
+    state.timerId = setInterval(tick, 250);
   }
 
-  /* ---------- بدء الاختبار ---------- */
-  async function startQuiz() {
-    if (state.loading) return;
-    state.loading = true;
-    stopTimer();
-    hide(els.start);
-    hide(els.result);
-    hide(els.step);
-    show(els.loading);
-    B.setLoading(els.startBtn, true);
-
-    try {
-      var data = await B.api('/api/quiz/start', { method: 'POST', body: { subject: state.subject } });
-      state.attempt = data.attemptId;
-      state.questions = data.questions;
-      state.total = data.total;
-      state.index = 0;
-      state.score = 0;
-      state.answered = false;
-      state.finished = false;
-      els.score.textContent = '0';
-      hide(els.loading);
-      show(els.step);
-      startTimer(data.seconds);
-      renderQuestion();
-    } catch (err) {
-      hide(els.loading);
-      show(els.start);
-      B.toast(err.message, 'error');
-    } finally {
-      state.loading = false;
-      B.setLoading(els.startBtn, false);
+  function setProgress() {
+    if (progressText) progressText.textContent = 'السؤال ' + (state.index + 1) + ' من ' + state.total;
+    if (progressFill) {
+      var pct = state.total ? Math.round((state.index / state.total) * 100) : 0;
+      progressFill.style.width = pct + '%';
     }
   }
 
-  /* ---------- عرض السؤال ---------- */
   function renderQuestion() {
     var q = state.questions[state.index];
+    if (!q) return;
     state.answered = false;
-    els.badge.textContent = q.subjectLabel;
-    els.counter.textContent = 'السؤال ' + (state.index + 1) + ' من ' + state.total;
-    els.progress.style.width = ((state.index / state.total) * 100) + '%';
-    els.question.textContent = q.question;
-    els.options.textContent = '';
 
-    q.options.forEach(function (opt, i) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'quiz-option';
-      var l = document.createElement('span');
-      l.className = 'option-letter';
-      l.textContent = letter(i);
-      var t = document.createElement('span');
-      t.textContent = opt;
-      t.setAttribute('dir', 'auto');
-      btn.appendChild(l);
-      btn.appendChild(t);
-      btn.addEventListener('click', function () { answer(i, btn); });
-      els.options.appendChild(btn);
-    });
+    setProgress();
+    if (questionText) questionText.textContent = q.question;
+    if (feedbackBox) {
+      feedbackBox.hidden = true;
+      feedbackBox.className = 'quiz-feedback';
+      feedbackBox.innerHTML = '';
+    }
+    if (nextBtn) {
+      nextBtn.hidden = true;
+      nextBtn.disabled = false;
+      var isLast = state.index === state.total - 1;
+      nextBtn.innerHTML = '';
+      nextBtn.appendChild(document.createTextNode(isLast ? 'عرض النتيجة' : 'السؤال التالي'));
+      var icon = B.svgIcon('arrow-left');
+      icon.classList.add('icon-sm');
+      nextBtn.appendChild(icon);
+    }
 
-    hide(els.explain);
-    hide(els.nextBtn);
+    if (optionsBox) {
+      optionsBox.innerHTML = '';
+      q.options.forEach(function (opt, i) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'quiz-option';
+        btn.dataset.index = String(i);
+
+        var letter = document.createElement('span');
+        letter.className = 'opt-letter';
+        letter.textContent = LETTERS[i] || String(i + 1);
+
+        var text = document.createElement('span');
+        text.className = 'opt-text';
+        text.textContent = opt;
+
+        btn.appendChild(letter);
+        btn.appendChild(text);
+        btn.addEventListener('click', function () { pickAnswer(i); });
+        optionsBox.appendChild(btn);
+      });
+    }
   }
 
-  /* ---------- الإجابة (التحقق على الخادم) ---------- */
-  async function answer(choice, btn) {
-    if (state.answered || state.finished || !state.attempt) return;
+  function markAnswered(choice, correctIndex) {
+    if (!optionsBox) return;
+    var buttons = optionsBox.querySelectorAll('.quiz-option');
+    buttons.forEach(function (btn) {
+      var idx = Number(btn.dataset.index);
+      btn.disabled = true;
+      if (idx === correctIndex) btn.classList.add('is-correct');
+      else if (idx === choice) btn.classList.add('is-wrong');
+      else btn.classList.add('is-dim');
+    });
+  }
+
+  async function pickAnswer(choice) {
+    if (state.answered || state.finishing) return;
     state.answered = true;
 
-    var q = state.questions[state.index];
-    var buttons = Array.prototype.slice.call(els.options.children);
-    buttons.forEach(function (b) { b.disabled = true; });
+    var buttons = optionsBox ? optionsBox.querySelectorAll('.quiz-option') : [];
+    buttons.forEach(function (btn) { btn.disabled = true; });
+    if (buttons[choice]) buttons[choice].classList.add('is-picked');
 
+    var q = state.questions[state.index];
+    var res;
     try {
-      var data = await B.api('/api/quiz/' + state.attempt + '/answer', {
-        method: 'POST',
+      res = await B.api('/api/quiz/' + encodeURIComponent(state.attemptId) + '/answer', {
         body: { questionId: q.id, choice: choice },
       });
-
-      if (data.expired) {
-        applyResult(data.result, true);
-        return;
-      }
-
-      state.score = data.score;
-      els.score.textContent = String(data.score);
-
-      buttons.forEach(function (b, i) {
-        if (i === data.correctIndex) b.classList.add('is-correct');
-        else if (i === choice) b.classList.add('is-wrong');
-        else b.classList.add('is-dim');
-      });
-
-      els.explain.className = 'quiz-explain ' + (data.correct ? 'is-ok' : 'is-bad');
-      els.explainIcon.textContent = '';
-      els.explainIcon.appendChild(B.svgIcon(data.correct ? 'check-circle' : 'sparkles'));
-      els.explainTitle.textContent = data.correct ? 'إجابة صحيحة!' : 'الحل التفصيلي:';
-      els.explainText.textContent = data.explanation;
-      show(els.explain);
-
-      els.nextLabel.textContent = state.index === state.total - 1 ? 'عرض النتيجة' : 'السؤال التالي';
-      show(els.nextBtn);
     } catch (err) {
-      if (err.status === 409 && err.code === 'FINISHED') {
-        finishQuiz();
-        return;
-      }
       state.answered = false;
-      buttons.forEach(function (b) { b.disabled = false; });
+      buttons.forEach(function (btn) { btn.disabled = false; });
+      if (buttons[choice]) buttons[choice].classList.remove('is-picked');
+      if (err.code === 'FINISHED') return finishQuiz(true);
       B.toast(err.message, 'error');
+      return;
     }
-  }
 
-  function next() {
-    if (!state.answered || state.finished) return;
-    if (state.index < state.total - 1) {
-      state.index += 1;
-      renderQuestion();
-    } else {
-      finishQuiz();
+    if (res && res.expired) {
+      clearTimer();
+      return showResult(res.result || {});
     }
-  }
 
-  /* ---------- إنهاء الاختبار وعرض النتيجة ---------- */
-  async function finishQuiz(auto) {
-    if (state.finished) return;
-    state.finished = true;
-    stopTimer();
-    try {
-      var data = await B.api('/api/quiz/' + state.attempt + '/finish', { method: 'POST', body: {} });
-      applyResult(data.result, auto);
-    } catch (err) {
-      state.finished = false;
-      B.toast(err.message, 'error');
-    }
-  }
+    state.score = Number(res.score) || 0;
+    markAnswered(choice, Number(res.correctIndex));
 
-  function applyResult(result, auto) {
-    state.finished = true;
-    stopTimer();
-    hide(els.step);
-    hide(els.loading);
-    hide(els.start);
-    show(els.result);
-
-    els.badge.textContent = LABELS[state.subject] || state.subject;
-    els.counter.textContent = 'اكتمل الاختبار';
-    els.timerText.textContent = '00:00';
-    els.timer.classList.remove('is-low');
-    els.progress.style.width = '100%';
-
-    els.resultPercent.textContent = result.percent + '%';
-    els.resultFraction.textContent = result.score + '/' + result.total;
-    els.resultBadge.textContent = result.badge;
-    els.resultDesc.textContent = auto
-      ? 'انتهى الوقت المخصص للاختبار، وهذه نتيجة إجاباتك.'
-      : result.percent >= 80
-        ? 'مستواك ممتاز! حافظ عليه وراجع الأخطاء البسيطة قبل الاختبار.'
-        : result.percent >= 50
-          ? 'مستواك جيد وتقدر توصل للقمة بمراجعة الدروس والتجميعات.'
-          : 'لا بأس، راجع الشروحات ثم أعد الاختبار وستلاحظ الفرق.';
-
-    els.resultNote.textContent = '';
-    els.resultNote.classList.remove('is-saved');
-    if (result.saved) {
-      els.resultNote.textContent = 'تم حفظ النتيجة في حسابك.';
-      els.resultNote.classList.add('is-saved');
-    } else {
-      els.resultNote.appendChild(document.createTextNode('سجّل دخولك لحفظ نتائجك ومتابعة تقدمك. '));
-      var link = document.createElement('a');
-      link.className = 'link';
-      link.href = '/login?next=%2Fquiz';
-      link.textContent = 'تسجيل الدخول';
-      els.resultNote.appendChild(link);
-    }
-  }
-
-  function backToStart() {
-    stopTimer();
-    state.attempt = null;
-    state.questions = [];
-    state.finished = false;
-    state.answered = false;
-    hide(els.step);
-    hide(els.result);
-    hide(els.loading);
-    show(els.start);
-    updateStartInfo();
-  }
-
-  /* ---------- الأحداث ---------- */
-  els.tabs.forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      if (state.attempt && !state.finished) {
-        B.toast('أنهِ الاختبار الحالي أولاً قبل تغيير المادة.', 'info');
-        return;
+    if (feedbackBox) {
+      feedbackBox.hidden = false;
+      feedbackBox.className = 'quiz-feedback ' + (res.correct ? 'is-correct' : 'is-wrong');
+      feedbackBox.innerHTML = '';
+      var head = document.createElement('b');
+      head.textContent = res.correct ? 'إجابة صحيحة ✓' : 'إجابة خاطئة ✗';
+      feedbackBox.appendChild(head);
+      if (res.explanation) {
+        var span = document.createElement('span');
+        span.textContent = res.explanation;
+        feedbackBox.appendChild(span);
       }
-      backToStart();
-      setSubject(tab.dataset.quizSubject);
-    });
+    }
+
+    if (nextBtn) {
+      nextBtn.hidden = false;
+      nextBtn.focus();
+    }
+  }
+
+  function nextQuestion() {
+    if (!state.answered || state.finishing) return;
+    if (state.index >= state.total - 1) {
+      finishQuiz(false);
+      return;
+    }
+    state.index += 1;
+    renderQuestion();
+  }
+
+  async function finishQuiz(auto) {
+    if (state.finishing) return;
+    state.finishing = true;
+    clearTimer();
+    if (nextBtn) nextBtn.disabled = true;
+
+    try {
+      var res = await B.api('/api/quiz/' + encodeURIComponent(state.attemptId) + '/finish', { body: {} });
+      showResult(res.result || {});
+    } catch (err) {
+      state.finishing = false;
+      if (nextBtn) nextBtn.disabled = false;
+      B.toast(err.message || 'تعذر إنهاء المحاكي، حاول مجدداً.', 'error');
+    }
+  }
+
+  function showResult(result) {
+    clearTimer();
+    if (stagePanel) stagePanel.hidden = true;
+    if (startPanel) startPanel.hidden = true;
+    if (resultPanel) resultPanel.hidden = false;
+
+    var percent = Number(result.percent) || 0;
+    var passed = percent >= passPercent;
+    var score = Number(result.score) || 0;
+    var total = Number(result.total) || state.total || 0;
+
+    var ring = document.getElementById('result-ring');
+    var ringFg = document.getElementById('result-ring-fg');
+    var percentEl = document.getElementById('result-percent');
+    var titleEl = document.getElementById('result-title');
+    var badgeEl = document.getElementById('result-badge');
+    var scoreEl = document.getElementById('result-score');
+    var totalEl = document.getElementById('result-total');
+    var statusEl = document.getElementById('result-status');
+    var savedEl = document.getElementById('result-saved');
+
+    if (ring) {
+      ring.classList.toggle('is-pass', passed);
+      ring.classList.toggle('is-fail', !passed);
+    }
+    if (scoreEl) scoreEl.textContent = String(score);
+    if (totalEl) totalEl.textContent = String(total);
+    if (statusEl) statusEl.textContent = passed ? 'ناجح' : 'لم تنجح';
+    if (titleEl) titleEl.textContent = passed ? 'أحسنت! اجتزت المحاكي' : 'لم تجتز المحاكي هذه المرة';
+    if (badgeEl) {
+      badgeEl.className = 'result-badge ' + (passed ? 'is-pass' : 'is-fail');
+      badgeEl.textContent = result.badge || (passed ? 'نتيجة ممتازة' : 'راجع الشروحات وحاول مجدداً');
+    }
+    if (savedEl) savedEl.hidden = !(result.saved && canSave);
+
+    /* ring animation + counter */
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var targetOffset = CIRC * (1 - Math.max(0, Math.min(100, percent)) / 100);
+    if (ringFg) {
+      ringFg.style.strokeDasharray = String(CIRC);
+      ringFg.style.strokeDashoffset = String(CIRC);
+      if (reduce) {
+        ringFg.style.strokeDashoffset = String(targetOffset);
+      } else {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            ringFg.style.strokeDashoffset = String(targetOffset);
+          });
+        });
+      }
+    }
+    if (percentEl) {
+      if (reduce) {
+        percentEl.textContent = percent + '%';
+      } else {
+        var started = null;
+        var dur = 1000;
+        var step = function (ts) {
+          if (!started) started = ts;
+          var p = Math.min((ts - started) / dur, 1);
+          var eased = 1 - Math.pow(1 - p, 3);
+          percentEl.textContent = Math.round(percent * eased) + '%';
+          if (p < 1) requestAnimationFrame(step);
+          else percentEl.textContent = percent + '%';
+        };
+        requestAnimationFrame(step);
+      }
+    }
+
+    try { resultPanel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
+  }
+
+  async function begin() {
+    if (beginBtn) B.setLoading(beginBtn, true);
+    try {
+      var data = await B.api('/api/quiz/start', { body: { quizId: quizId } });
+      state.attemptId = data.attemptId;
+      state.questions = data.questions || [];
+      state.total = Number(data.total) || state.questions.length;
+      state.index = 0;
+      state.score = 0;
+      state.finishing = false;
+
+      if (startPanel) startPanel.hidden = true;
+      if (resultPanel) resultPanel.hidden = true;
+      if (stagePanel) stagePanel.hidden = false;
+
+      startTimer(Number(data.seconds) || 600);
+      renderQuestion();
+    } catch (err) {
+      B.toast(err.message || 'تعذر بدء المحاكي.', 'error');
+    } finally {
+      if (beginBtn) B.setLoading(beginBtn, false);
+    }
+  }
+
+  if (beginBtn) beginBtn.addEventListener('click', begin);
+  if (nextBtn) nextBtn.addEventListener('click', nextQuestion);
+
+  /* اختصارات لوحة المفاتيح: 1-8 لاختيار الإجابة، Enter للسؤال التالي */
+  document.addEventListener('keydown', function (e) {
+    if (stagePanel && stagePanel.hidden) return;
+    if (e.key === 'Enter' && state.answered && nextBtn && !nextBtn.hidden) {
+      e.preventDefault();
+      nextQuestion();
+      return;
+    }
+    var n = parseInt(e.key, 10);
+    if (!state.answered && n >= 1 && n <= 8) {
+      var btn = optionsBox ? optionsBox.querySelector('.quiz-option[data-index="' + (n - 1) + '"]') : null;
+      if (btn) btn.click();
+    }
   });
 
-  els.startBtn.addEventListener('click', startQuiz);
-  els.nextBtn.addEventListener('click', next);
-  els.retryBtn.addEventListener('click', backToStart);
-
-  setSubject(state.subject);
+  /* تحذير عند مغادرة الصفحة أثناء محاولة جارية */
+  window.addEventListener('beforeunload', function (e) {
+    if (state.attemptId && !state.finishing && resultPanel && resultPanel.hidden) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 })();

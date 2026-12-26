@@ -1,0 +1,127 @@
+<%- include('partials/head') %>
+<body data-page="subjects" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head subject-head" style="--sc-color: <%= subject.color %>">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><a href="/subjects">المواد</a><span class="sep">/</span><span class="current"><%= subject.title %></span>
+      </nav>
+      <div class="subject-head-row">
+        <span class="subject-ico is-lg"><%- icon(subject.icon) %></span>
+        <div>
+          <span class="eyebrow">مادة دراسية</span>
+          <h1><%= subject.title %></h1>
+          <p><%= subject.description %></p>
+        </div>
+      </div>
+      <div class="subject-head-stats">
+        <span class="pill"><%- icon('book-open', 'icon icon-sm') %> <%= formatNumber(lessons.length) %> درس</span>
+        <span class="pill"><%- icon('zap', 'icon icon-sm') %> <%= formatNumber(quizzes.length) %> محاكي</span>
+        <span class="pill"><%- icon('folder', 'icon icon-sm') %> <%= formatNumber(files.length) %> ملف</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container subject-layout">
+      <div class="subject-main">
+        <h2 class="block-title"><%- icon('book-open') %> الدروس</h2>
+        <% if (lessons.length === 0) { %>
+          <div class="empty-state">
+            <span class="empty-ico"><%- icon('book-open') %></span>
+            <h3>لا توجد دروس في هذه المادة بعد</h3>
+            <p>سيتم إضافة الدروس قريباً.</p>
+          </div>
+        <% } else { %>
+          <div class="lesson-list">
+            <% lessons.forEach((l, i) => { %>
+              <a href="/lessons/<%= l.id %>" class="lesson-row reveal" data-delay="<%= Math.min(i, 4) %>">
+                <span class="lesson-num"><%= i + 1 %></span>
+                <span class="lesson-row-body">
+                  <b><%= l.title %></b>
+                  <small><%= l.summary || 'درس ضمن مادة ' + subject.title %></small>
+                  <span class="lesson-row-tags">
+                    <% if (l.is_free) { %><span class="chip chip-success">مجاني</span><% } %>
+                    <% if (l.duration_min) { %><span class="chip"><%- icon('clock', 'icon icon-sm') %> <%= l.duration_min %> د</span><% } %>
+                    <% if (l.completed) { %><span class="chip chip-info"><%- icon('check-circle', 'icon icon-sm') %> مكتمل</span><% } %>
+                  </span>
+                </span>
+                <span class="lesson-row-end">
+                  <% if (l.locked) { %><%- icon('lock', 'icon icon-lock') %><% } else { %><%- icon('chevron-left') %><% } %>
+                </span>
+              </a>
+            <% }) %>
+          </div>
+        <% } %>
+
+        <% if (quizzes.length > 0) { %>
+          <h2 class="block-title mt-4"><%- icon('zap') %> محاكيات الاختبار</h2>
+          <div class="quiz-grid">
+            <% quizzes.forEach((q) => { %>
+              <div class="quiz-card">
+                <div class="quiz-card-top">
+                  <span class="quiz-ico" style="--qc: <%= subject.color %>"><%- icon(subject.icon) %></span>
+                  <span class="chip"><%= formatNumber(q.questions_count) %> سؤال</span>
+                </div>
+                <h3><%= q.title %></h3>
+                <p><%= q.description || 'محاكي اختبار بمؤقت زمني وحل تفصيلي.' %></p>
+                <div class="quiz-meta">
+                  <span><%- icon('clock', 'icon icon-sm') %> <%= q.duration_min %> دقيقة</span>
+                  <span><%- icon('target', 'icon icon-sm') %> النجاح <%= q.pass_percent %>%
+
+                  </span>
+                </div>
+                <a href="/quizzes/<%= q.id %>" class="btn btn-outline btn-block">ابدأ المحاكي <%- icon('play', 'icon icon-sm') %></a>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+
+      <aside class="subject-aside">
+        <div class="panel">
+          <h3 class="panel-title"><%- icon('folder') %> ملفات المادة</h3>
+          <% if (files.length === 0) { %>
+            <p class="muted small">لا توجد ملفات لهذه المادة حالياً.</p>
+          <% } else { %>
+            <ul class="aside-files">
+              <% files.forEach((f) => { %>
+                <li>
+                  <span class="file-ico is-sm"><%- icon('file-text') %></span>
+                  <span class="aside-file-info"><b><%= f.title %></b><small><%= f.file_name || 'ملف' %></small></span>
+                  <a href="/files/<%= f.id %>/download" class="icon-btn" title="تحميل" aria-label="تحميل <%= f.title %>"><%- icon('download') %></a>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+        </div>
+
+        <% if (user) { %>
+          <div class="panel">
+            <h3 class="panel-title"><%- icon('chart') %> تقدمك العام</h3>
+            <div class="progress-block">
+              <div class="progress-top"><span>الدروس المكتملة</span><b><%= progress.done %> / <%= progress.total %></b></div>
+              <div class="progress-bar"><span style="width: <%= progress.percent %>%"></span></div>
+              <small class="muted"><%= progress.percent %>% من دروس المنصة</small>
+            </div>
+            <a href="/account" class="btn btn-ghost btn-block btn-sm">لوحة التقدم</a>
+          </div>
+        <% } else { %>
+          <div class="panel panel-cta">
+            <h3 class="panel-title"><%- icon('sparkles') %> سجّل لمتابعة تقدمك</h3>
+            <p class="muted small">أنشئ حسابك مجاناً لحفظ الدروس المكتملة ونتائج المحاكيات.</p>
+            <a href="/login" class="btn btn-primary btn-block btn-sm">تسجيل الدخول / حساب جديد</a>
+          </div>
+        <% } %>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>

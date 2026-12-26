@@ -5,209 +5,399 @@
 <%- include('partials/header') %>
 
 <main id="main">
-  <!-- ================= القسم الرئيسي ================= -->
+  <!-- ================= HERO ================= -->
   <section class="hero">
-    <div class="hero-grid-bg" aria-hidden="true"></div>
+    <div class="hero-bg" aria-hidden="true">
+      <span class="blob blob-1"></span>
+      <span class="blob blob-2"></span>
+      <span class="blob blob-3"></span>
+      <span class="hero-grid"></span>
+    </div>
+
     <div class="container hero-inner">
       <div class="hero-copy">
-        <span class="hero-eyebrow"><span class="pulse-dot" aria-hidden="true"></span> التحديث المعتمد لاختبار التحصيلي 2026</span>
-        <h1>تأسس صح.. وجب <span class="text-gold">الموزونة</span> اللي ترفع الراس</h1>
-        <p class="hero-lead">
-          أقوى منصة عربية لتبسيط مناهج التحصيلي في الرياضيات، الفيزياء، الكيمياء، والأحياء عبر ملخصات بصرية تفاعلية، تجميعات محلولة بالتفصيل، وخطة مذاكرة ذكية تناسب وقتك.
-        </p>
+        <span class="hero-badge reveal"><%- icon('sparkles') %> <%= site.hero_badge %></span>
+        <h1 class="hero-title reveal" data-delay="1"><%= site.hero_title %></h1>
+        <p class="hero-sub reveal" data-delay="2"><%= site.hero_subtitle %></p>
 
-        <div class="hero-cta">
-          <a href="/courses" class="btn btn-primary btn-lg"><%- icon('rocket') %> ابدأ التأسيس مجاناً</a>
-          <a href="/quiz" class="btn btn-outline btn-lg"><%- icon('zap') %> جرّب الاختبار السريع</a>
+        <div class="hero-cta reveal" data-delay="3">
+          <% if (user) { %>
+            <a href="/subjects" class="btn btn-primary btn-lg"><%- icon('rocket') %> ابدأ التعلم الآن</a>
+          <% } else { %>
+            <a href="/login" class="btn btn-primary btn-lg"><%- icon('rocket') %> ابدأ مجاناً</a>
+          <% } %>
+          <a href="#subjects" class="btn btn-ghost btn-lg">استعرض المواد <%- icon('arrow-left') %></a>
         </div>
 
-        <div class="hero-progress card">
-          <% if (user) { %>
-            <div class="hero-progress-top">
-              <span>تقدمك الدراسي المحفوظ</span>
-              <span class="value"><%= progress.done %> / <%= progress.total %> دروس مكتملة (<%= progress.percent %>%)</span>
+        <ul class="hero-trust reveal" data-delay="4">
+          <li><%- icon('phone') %> دخول برقم الجوال السعودي</li>
+          <li><%- icon('send') %> دخول سريع عبر تلجرام</li>
+          <li><%- icon('shield') %> بياناتك محفوظة وآمنة</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual reveal" data-delay="2" aria-hidden="true">
+        <div class="visual-glow"></div>
+        <span class="orbit orbit-1"></span>
+        <span class="orbit orbit-2"></span>
+
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" class="ring">
+            <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+            <circle cx="60" cy="60" r="52" class="ring-fg"></circle>
+          </svg>
+          <div class="ring-label"><b>100%</b><small>هدفك</small></div>
+        </div>
+
+        <div class="float-card fc-main">
+          <div class="fc-head">
+            <span class="fc-ico"><%- icon('book-open') %></span>
+            <div><b>درس تفاعلي</b><small>ملخص مركّز + أمثلة محلولة</small></div>
+          </div>
+          <div class="fc-progress"><span></span></div>
+          <div class="fc-meta"><span>تقدّمك في الدرس</span><span>72%</span></div>
+        </div>
+
+        <div class="float-card fc-quiz">
+          <span class="fc-ico is-gold"><%- icon('zap') %></span>
+          <div><b>محاكي اختبار</b><small>مؤقت زمني + حل تفصيلي</small></div>
+        </div>
+
+        <div class="float-card fc-rating">
+          <div class="stars"><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %></div>
+          <div><b>تقييمات حقيقية</b><small>من طلاب المنصة</small></div>
+        </div>
+
+        <div class="float-card fc-file">
+          <span class="fc-ico is-mint"><%- icon('file-text') %></span>
+          <div><b>ملفات وملخصات</b><small>جاهزة للتحميل</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STATS ================= -->
+  <section class="stats-strip" aria-label="أرقام المنصة">
+    <div class="container stats-grid">
+      <div class="stat-card reveal">
+        <span class="stat-ico"><%- icon('users') %></span>
+        <b class="stat-num" data-count="<%= stats.users %>"><%= formatNumber(stats.users) %></b>
+        <span class="stat-label">طالب مسجّل</span>
+      </div>
+      <div class="stat-card reveal" data-delay="1">
+        <span class="stat-ico"><%- icon('book-open') %></span>
+        <b class="stat-num" data-count="<%= stats.lessons %>"><%= formatNumber(stats.lessons) %></b>
+        <span class="stat-label">درس منشور</span>
+      </div>
+      <div class="stat-card reveal" data-delay="2">
+        <span class="stat-ico"><%- icon('zap') %></span>
+        <b class="stat-num" data-count="<%= stats.quizzes %>"><%= formatNumber(stats.quizzes) %></b>
+        <span class="stat-label">محاكي اختبار</span>
+      </div>
+      <div class="stat-card reveal" data-delay="3">
+        <span class="stat-ico"><%- icon('folder') %></span>
+        <b class="stat-num" data-count="<%= stats.files %>"><%= formatNumber(stats.files) %></b>
+        <span class="stat-label">ملف وملخص</span>
+      </div>
+      <div class="stat-card reveal" data-delay="4">
+        <span class="stat-ico"><%- icon('layers') %></span>
+        <b class="stat-num" data-count="<%= stats.subjects %>"><%= formatNumber(stats.subjects) %></b>
+        <span class="stat-label">مادة دراسية</span>
+      </div>
+      <div class="stat-card reveal" data-delay="5">
+        <span class="stat-ico is-gold"><%- icon('star-filled') %></span>
+        <b class="stat-num" data-count="<%= stats.rating %>" data-decimals="1"><%= Number(stats.rating || 0).toFixed(1) %></b>
+        <span class="stat-label">متوسط التقييم</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ABOUT ================= -->
+  <section class="section about" id="about">
+    <div class="container about-grid">
+      <div class="about-copy reveal">
+        <span class="eyebrow">تعرّف على المنصة</span>
+        <h2><%= site.about_title %></h2>
+        <p><%= site.about_text %></p>
+        <ul class="about-points">
+          <li><span><%- icon('check') %></span> محتوى منظّم حسب المواد ومحدّث باستمرار من لوحة التحكم</li>
+          <li><span><%- icon('check') %></span> محاكيات اختبار بتجربة قريبة من الاختبار الحقيقي</li>
+          <li><span><%- icon('check') %></span> متابعة تقدمك: الدروس المكتملة ونتائج المحاكيات في حسابك</li>
+        </ul>
+        <a href="/subjects" class="btn btn-outline">تصفّح المواد <%- icon('arrow-left', 'icon icon-sm') %></a>
+      </div>
+
+      <div class="about-cards reveal" data-delay="2">
+        <div class="mini-card">
+          <span class="mini-ico"><%- icon('target') %></span>
+          <b>تركيز على المهم</b>
+          <p>ملخصات مركّزة تختصر عليك الوقت وتضعك مباشرة في صلب الموضوع.</p>
+        </div>
+        <div class="mini-card">
+          <span class="mini-ico is-gold"><%- icon('clock') %></span>
+          <b>تدرّب بمؤقت</b>
+          <p>محاكيات بزمن محدد تعوّدك على ضغط الاختبار الحقيقي.</p>
+        </div>
+        <div class="mini-card">
+          <span class="mini-ico is-mint"><%- icon('chart') %></span>
+          <b>تقدّم واضح</b>
+          <p>لوحة تقدم تعرض لك إنجازك وأفضل نتائجك أولاً بأول.</p>
+        </div>
+        <div class="mini-card">
+          <span class="mini-ico is-violet"><%- icon('shield') %></span>
+          <b>دخول آمن</b>
+          <p>برقم جوالك السعودي عبر رمز تحقق، أو بحسابك في تلجرام.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SUBJECTS ================= -->
+  <section class="section section-alt" id="subjects">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">المواد الدراسية</span>
+          <h2>اختر مادتك وابدأ من حيث توقفت</h2>
+        </div>
+        <a href="/subjects" class="btn btn-ghost">كل المواد <%- icon('arrow-left', 'icon icon-sm') %></a>
+      </div>
+
+      <% if (subjects.length === 0) { %>
+        <div class="empty-state reveal">
+          <span class="empty-ico"><%- icon('layers') %></span>
+          <h3>لا توجد مواد منشورة بعد</h3>
+          <p>سيتم إضافة المواد والدروس قريباً. تابعنا!</p>
+        </div>
+      <% } else { %>
+        <div class="subjects-grid">
+          <% subjects.forEach((s, i) => { %>
+            <a href="/subjects/<%= s.id %>" class="subject-card reveal" data-delay="<%= Math.min(i, 4) %>" style="--sc-color: <%= s.color %>">
+              <span class="subject-ico"><%- icon(s.icon) %></span>
+              <h3><%= s.title %></h3>
+              <p><%= s.description %></p>
+              <span class="subject-meta">
+                <span><%- icon('book-open', 'icon icon-sm') %> <%= formatNumber(s.lessons_count) %> درس</span>
+                <span class="subject-go"><%- icon('arrow-left', 'icon icon-sm') %></span>
+              </span>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- ================= QUIZZES ================= -->
+  <% if (quizzes.length > 0) { %>
+  <section class="section" id="quizzes">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">محاكيات الاختبار</span>
+          <h2>جرّب الاختبار قبل الاختبار</h2>
+        </div>
+        <a href="/quizzes" class="btn btn-ghost">كل المحاكيات <%- icon('arrow-left', 'icon icon-sm') %></a>
+      </div>
+      <div class="quiz-grid">
+        <% quizzes.forEach((q, i) => { %>
+          <div class="quiz-card reveal" data-delay="<%= Math.min(i, 3) %>">
+            <div class="quiz-card-top">
+              <span class="quiz-ico" style="--qc: <%= q.subject_color || '#0E4C5E' %>"><%- icon(q.subject_icon || 'zap') %></span>
+              <span class="chip"><%= q.subject_title || 'شامل' %></span>
             </div>
-            <div class="progress-track" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="تقدمك الدراسي">
-              <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
+            <h3><%= q.title %></h3>
+            <p><%= q.description || 'محاكي اختبار بمؤقت زمني وحل تفصيلي.' %></p>
+            <div class="quiz-meta">
+              <span><%- icon('clipboard', 'icon icon-sm') %> <%= formatNumber(q.questions_count) %> سؤال</span>
+              <span><%- icon('clock', 'icon icon-sm') %> <%= q.duration_min %> دقيقة</span>
+            </div>
+            <a href="/quizzes/<%= q.id %>" class="btn btn-outline btn-block">ابدأ المحاكي <%- icon('play', 'icon icon-sm') %></a>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+  <!-- ================= FILES ================= -->
+  <% if (files.length > 0) { %>
+  <section class="section section-alt" id="files">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">الملفات والملخصات</span>
+          <h2>ملفات جاهزة ترافقك في المراجعة</h2>
+        </div>
+        <a href="/files" class="btn btn-ghost">كل الملفات <%- icon('arrow-left', 'icon icon-sm') %></a>
+      </div>
+      <div class="files-preview">
+        <% files.forEach((f, i) => { %>
+          <div class="file-row reveal" data-delay="<%= Math.min(i, 3) %>">
+            <span class="file-ico"><%- icon('file-text') %></span>
+            <div class="file-info">
+              <b><%= f.title %></b>
+              <small><%= f.subject_title || 'عام' %> · <%= f.file_name || 'ملف' %></small>
+            </div>
+            <a href="/files/<%= f.id %>/download" class="btn btn-primary btn-sm"><%- icon('download', 'icon icon-sm') %> تحميل</a>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+  <!-- ================= STEPS ================= -->
+  <section class="section" id="how">
+    <div class="container">
+      <div class="section-head center reveal">
+        <div>
+          <span class="eyebrow">كيف تعمل المنصة؟</span>
+          <h2>أربع خطوات تفصلك عن أول محاكي اختبار</h2>
+        </div>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card reveal">
+          <span class="step-num">01</span>
+          <span class="step-ico"><%- icon('user-plus') %></span>
+          <h3>سجّل حسابك</h3>
+          <p>برقم جوالك السعودي مع رمز التحقق، أو عبر حسابك في تلجرام بضغطة واحدة.</p>
+        </div>
+        <div class="step-card reveal" data-delay="1">
+          <span class="step-num">02</span>
+          <span class="step-ico"><%- icon('layers') %></span>
+          <h3>اختر مادتك</h3>
+          <p>تصفّح المواد والدروس المرتبة، وابدأ بالدروس المجانية المتاحة للجميع.</p>
+        </div>
+        <div class="step-card reveal" data-delay="2">
+          <span class="step-num">03</span>
+          <span class="step-ico"><%- icon('zap') %></span>
+          <h3>درّب نفسك</h3>
+          <p>اختبر نفسك في محاكيات الاختبار مع مؤقت زمني وحل تفصيلي بعد كل سؤال.</p>
+        </div>
+        <div class="step-card reveal" data-delay="3">
+          <span class="step-num">04</span>
+          <span class="step-ico"><%- icon('trophy') %></span>
+          <h3>تابع تقدمك</h3>
+          <p>راجع نتائجك وأكمل الدروس الناقصة من لوحة تقدمك الشخصية.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= REVIEWS ================= -->
+  <section class="section section-alt reviews" id="reviews">
+    <div class="container">
+      <div class="section-head center reveal">
+        <div>
+          <span class="eyebrow">التقييمات</span>
+          <h2><%= site.reviews_title %></h2>
+          <p class="section-sub"><%= site.reviews_subtitle %></p>
+        </div>
+      </div>
+
+      <% if (reviewSent) { %>
+        <div class="alert alert-success reveal"><%- icon('check-circle') %> تم إرسال تقييمك بنجاح، وسيظهر بعد مراجعته من الإدارة.</div>
+      <% } %>
+      <% if (query.review === 'invalid') { %>
+        <div class="alert alert-error reveal"><%- icon('alert') %> اكتب تعليقاً لا يقل عن 5 أحرف ثم أعد الإرسال.</div>
+      <% } %>
+
+      <div class="reviews-layout">
+        <div class="rating-summary reveal">
+          <div class="rating-big">
+            <b><%= review.count ? review.avg.toFixed(1) : '—' %></b>
+            <span>من 5</span>
+          </div>
+          <%- include('partials/stars', { n: Math.round(review.avg), size: 'lg' }) %>
+          <p class="rating-count"><%= formatNumber(review.count) %> تقييم موثّق</p>
+
+          <div class="rating-bars">
+            <% [5, 4, 3, 2, 1].forEach((star) => { const pct = review.count ? Math.round((review.dist[star] / review.count) * 100) : 0; %>
+              <div class="rating-bar">
+                <span class="rb-label"><%= star %> <%- icon('star-filled', 'star is-on') %></span>
+                <span class="rb-track"><span class="rb-fill" style="width: <%= pct %>%"></span></span>
+                <span class="rb-pct"><%= pct %>%</span>
+              </div>
+            <% }) %>
+          </div>
+
+          <% if (user) { %>
+            <div class="review-form-wrap">
+              <% if (myReview) { %>
+                <p class="review-mine <%= myReview.is_approved ? 'is-approved' : 'is-pending' %>">
+                  <%- icon(myReview.is_approved ? 'check-circle' : 'clock') %>
+                  <%= myReview.is_approved ? 'تقييمك منشور — يمكنك تحديثه في أي وقت.' : 'تقييمك قيد المراجعة وسيظهر قريباً.' %>
+                </p>
+              <% } %>
+              <form class="review-form" method="post" action="/reviews" data-review-form>
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <label class="rf-label"><%= myReview ? 'حدّث تقييمك' : 'قيّم تجربتك' %></label>
+                <div class="star-picker" role="radiogroup" aria-label="اختر عدد النجوم">
+                  <% for (let i = 5; i >= 1; i--) { %>
+                    <label class="sp-star" title="<%= i %> نجوم">
+                      <input type="radio" name="stars" value="<%= i %>" <%= (myReview ? myReview.stars : 5) === i ? 'checked' : '' %> required>
+                      <span><%- icon('star-filled') %></span>
+                    </label>
+                  <% } %>
+                </div>
+                <input type="text" class="input" name="label" maxlength="40" placeholder="لقب اختياري (مثال: طالب ثانوي)" value="<%= myReview ? myReview.label : '' %>">
+                <textarea class="input" name="comment" rows="3" maxlength="600" minlength="5" required placeholder="اكتب رأيك عن تجربتك في المنصة..."><%= myReview ? myReview.comment : '' %></textarea>
+                <button type="submit" class="btn btn-primary btn-block"><%- icon('send', 'icon icon-sm') %> <%= myReview ? 'تحديث التقييم' : 'إرسال التقييم' %></button>
+                <small class="rf-hint">تظهر التقييمات بعد اعتمادها من الإدارة.</small>
+              </form>
             </div>
           <% } else { %>
-            <div class="hero-progress-guest">
-              <span class="small muted"><b>تقدّمك يُحفظ في حسابك.</b> سجّل الدخول برقم جوالك السعودي أو بحساب تلجرام لمتابعة دروسك.</span>
-              <a href="/login" class="btn btn-ghost btn-sm"><%- icon('user', 'icon icon-sm') %> تسجيل الدخول</a>
+            <a href="/login?next=%2F%23reviews" class="btn btn-primary btn-block"><%- icon('user', 'icon icon-sm') %> سجّل دخولك وأضف تقييمك</a>
+          <% } %>
+        </div>
+
+        <div class="reviews-list">
+          <% if (reviews.length === 0) { %>
+            <div class="reviews-empty reveal">
+              <div class="empty-stars">
+                <%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %><%- icon('star-filled', 'star is-on') %>
+              </div>
+              <h3>كن أول من يقيّم المنصة</h3>
+              <p>شاركنا تجربتك بعد أول درس أو محاكي اختبار، وسيظهر تقييمك هنا للجميع.</p>
             </div>
+          <% } else { %>
+            <% reviews.forEach((r, i) => { %>
+              <article class="review-card reveal" data-delay="<%= Math.min(i, 4) %>">
+                <span class="review-quote"><%- icon('quote') %></span>
+                <%- include('partials/stars', { n: r.stars, size: 'sm' }) %>
+                <p class="review-text"><%= r.comment %></p>
+                <footer class="review-foot">
+                  <span class="review-avatar" aria-hidden="true"><%= r.name.trim().charAt(0) %></span>
+                  <span class="review-who">
+                    <b><%= r.name %></b>
+                    <small><%= r.label || 'طالب في المنصة' %></small>
+                  </span>
+                  <time class="review-date"><%= formatDate(r.created_at) %></time>
+                </footer>
+              </article>
+            <% }) %>
           <% } %>
         </div>
       </div>
-
-      <div class="hero-visual">
-        <div class="float-card float-card-1" aria-hidden="true">
-          <span class="float-icon"><%- icon('graduation') %></span>
-          <span><b><%= stats.lessons %> مسارات</b><span>دروس تفاعلية كاملة</span></span>
-        </div>
-        <div class="float-card float-card-2" aria-hidden="true">
-          <span class="float-icon is-green"><%- icon('award') %></span>
-          <span><b><%= stats.questions %> سؤالاً</b><span>بنك أسئلة مع الحل</span></span>
-        </div>
-
-        <div class="preview-card">
-          <div class="preview-head">
-            <div>
-              <small>معاينة ملخص بيسك الذهبي</small>
-              <h3>التبرير والبرهان وجدول الصواب</h3>
-            </div>
-            <span class="badge badge-gold">الرياضيات</span>
-          </div>
-          <div class="preview-body">
-            <div class="mini-grid">
-              <div class="mini-box">
-                <strong>العبارة الشرطية</strong>
-                <div class="formula" dir="ltr">p → q</div>
-                خاطئة فقط إذا (T → F)
-              </div>
-              <div class="mini-box">
-                <strong>المثال المضاد</strong>
-                <div class="formula">حالة تنفي العبارة</div>
-                عدد، رسم، أو عبارة
-              </div>
-            </div>
-
-            <div class="tt-wrap">
-              <table class="tt" dir="ltr">
-                <thead>
-                  <tr><th>p</th><th>q</th><th>p ∧ q</th><th>p ∨ q</th><th>p → q</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td class="t">T</td><td class="t">T</td><td class="t">T</td><td class="t">T</td><td class="t">T</td></tr>
-                  <tr><td class="t">T</td><td class="f">F</td><td class="f">F</td><td class="t">T</td><td class="f is-key">F</td></tr>
-                  <tr><td class="f">F</td><td class="t">T</td><td class="f">F</td><td class="t">T</td><td class="t">T</td></tr>
-                  <tr><td class="f">F</td><td class="f">F</td><td class="f">F</td><td class="f">F</td><td class="t">T</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <a href="/courses/math-logic" class="btn btn-gold btn-block"><%- icon('sliders') %> جرّب جدول قيم الصواب التفاعلي الآن</a>
-          </div>
-        </div>
-      </div>
     </div>
   </section>
 
-  <!-- ================= شريط الإحصائيات ================= -->
-  <section class="section-tight">
+  <!-- ================= CTA ================= -->
+  <section class="cta-section">
     <div class="container">
-      <div class="stats-strip">
-        <div class="stat-item">
-          <div class="stat-num"><%= stats.lessons %></div>
-          <div class="stat-label">مسارات دراسية تفاعلية</div>
+      <div class="cta-band reveal">
+        <span class="cta-glow" aria-hidden="true"></span>
+        <div class="cta-copy">
+          <h2><%= site.cta_title %></h2>
+          <p><%= site.cta_text %></p>
         </div>
-        <div class="stat-item">
-          <div class="stat-num"><%= stats.freeLessons %></div>
-          <div class="stat-label">دروس مجانية للتجربة</div>
+        <div class="cta-actions">
+          <% if (user) { %>
+            <a href="/subjects" class="btn btn-gold btn-lg"><%- icon('rocket') %> ابدأ التعلم</a>
+          <% } else { %>
+            <a href="/login" class="btn btn-gold btn-lg"><%- icon('rocket') %> أنشئ حسابك مجاناً</a>
+          <% } %>
         </div>
-        <div class="stat-item">
-          <div class="stat-num"><%= stats.questions %></div>
-          <div class="stat-label">سؤالاً مع حلاً تفصيلياً</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-num"><%= stats.subjects %></div>
-          <div class="stat-label">مواد رئيسية مغطاة</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= المواد ================= -->
-  <section class="section" id="subjects">
-    <div class="container">
-      <div class="section-head center">
-        <span class="eyebrow">المواد الدراسية</span>
-        <h2>أربع مواد.. خطة واحدة للتفوق</h2>
-        <p>كل مادة مقسّمة إلى مسارات واضحة مع ملخصات بصرية وقوانين مرتبة وأسئلة تدريبية بعد كل درس.</p>
-      </div>
-      <div class="subject-grid">
-        <% subjectCards.forEach(function (s) { %>
-          <a class="subject-card" href="/courses?subject=<%= s.key %>" style="--subject-color: <%= s.color %>">
-            <span class="subject-icon"><%- icon(s.icon) %></span>
-            <h3><%= s.label %></h3>
-            <p><%= s.desc %></p>
-            <span class="subject-meta">
-              <span><%= s.count %> مسارات · <%= s.freeCount %> مجاني</span>
-              <span class="go">استكشف <%- icon('chevron-left', 'icon icon-sm') %></span>
-            </span>
-          </a>
-        <% }) %>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= دروس مميزة ================= -->
-  <section class="section section-alt">
-    <div class="container">
-      <div class="section-head section-head-row">
-        <div>
-          <span class="eyebrow">المسارات والشروحات</span>
-          <h2>ابدأ بأول درس مجاني في كل مادة</h2>
-          <p>معاينة مجانية كاملة قبل الاشتراك — بدون بطاقة ولا التزام.</p>
-        </div>
-        <a href="/courses" class="btn btn-outline">كل المسارات <%- icon('arrow-left', 'icon icon-sm') %></a>
-      </div>
-      <div class="lessons-grid">
-        <% featured.forEach(function (l) { %>
-          <%- include('partials/lesson-card', { l: l }) %>
-        <% }) %>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= كيف تعمل المنصة ================= -->
-  <section class="section">
-    <div class="container">
-      <div class="section-head center">
-        <span class="eyebrow">كيف تعمل المنصة؟</span>
-        <h2>ثلاث خطوات من التأسيس إلى الموزونة</h2>
-      </div>
-      <div class="steps-grid">
-        <div class="step-card">
-          <div class="step-num">1</div>
-          <h3>افهم الملخص الذهبي</h3>
-          <p>كل درس يبدأ بملخص بصري مرتب: قوانين، جداول، ومحاكيات تفاعلية مثل جدول قيم الصواب تشرح الفكرة في دقائق.</p>
-        </div>
-        <div class="step-card">
-          <div class="step-num">2</div>
-          <h3>تدرّب على أسئلة التحصيلي</h3>
-          <p>محاكي اختبار بمؤقت زمني وحل تفصيلي بعد كل سؤال، مع حفظ نتائجك في حسابك لتتابع تطور مستواك.</p>
-        </div>
-        <div class="step-card">
-          <div class="step-num">3</div>
-          <h3>خطة مذاكرة تناسب وقتك</h3>
-          <p>حدد الأيام المتبقية وساعات مذاكرتك اليومية، وسنوزّع الساعات على المواد الأربع بخطة متوازنة تُحفظ في حسابك.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= دعوة للاختبار ================= -->
-  <section class="section-tight">
-    <div class="container">
-      <div class="cta-band">
-        <div>
-          <h2>جاهز تقيس مستواك الحين؟</h2>
-          <p>اختبار تجريبي شامل بمؤقت زمني وحل تفصيلي لكل سؤال. النتيجة تُحفظ تلقائياً في حسابك إذا كنت مسجلاً الدخول.</p>
-        </div>
-        <a href="/quiz" class="btn btn-gold btn-lg"><%- icon('zap') %> ابدأ الاختبار السريع</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= دعوة للباقات ================= -->
-  <section class="section">
-    <div class="container">
-      <div class="cta-band">
-        <div>
-          <h2>افتح كل الدروس والتجميعات</h2>
-          <p>باقة التأسيس تبدأ من 149 ريال للفصل كامل، والباقة الشاملة VIP تضيف بثوث ليلة الاختبار والدعم المباشر.</p>
-        </div>
-        <a href="/pricing" class="btn btn-gold btn-lg"><%- icon('card') %> استعرض الباقات</a>
       </div>
     </div>
   </section>

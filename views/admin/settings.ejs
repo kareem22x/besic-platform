@@ -1,0 +1,54 @@
+<%- include('partials/top') %>
+<% const LABELS = {
+  site_name: 'اسم المنصة',
+  site_tagline: 'الشعار المختصر',
+  hero_badge: 'شارة أعلى الصفحة الرئيسية',
+  hero_title: 'العنوان الرئيسي (Hero)',
+  hero_subtitle: 'النص التعريفي تحت العنوان',
+  about_title: 'عنوان قسم «تعرّف على المنصة»',
+  about_text: 'نص قسم «تعرّف على المنصة»',
+  cta_title: 'عنوان قسم الدعوة للإجراء',
+  cta_text: 'نص قسم الدعوة للإجراء',
+  support_telegram: 'حساب الدعم على تلجرام (بدون @)',
+  payment_note: 'ملاحظة الدفع في صفحة الباقات',
+  footer_about: 'نبذة الفوتر',
+  reviews_title: 'عنوان قسم التقييمات',
+  reviews_subtitle: 'وصف قسم التقييمات',
+}; %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('settings') %> إعدادات الموقع</h2>
+    <span class="muted small">تُحدَّث نصوص الصفحة الرئيسية فوراً بعد الحفظ</span>
+  </div>
+
+  <form method="post" action="/admin/settings" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% fields.forEach((key) => {
+         const big = ['hero_subtitle', 'about_text', 'cta_text', 'footer_about', 'payment_note', 'reviews_subtitle'].includes(key);
+         const wide = big || ['hero_title', 'about_title', 'cta_title'].includes(key); %>
+      <div class="field <%= wide ? 'field-wide' : '' %>">
+        <label for="st-<%= key %>"><%= LABELS[key] || key %></label>
+        <% if (big) { %>
+          <textarea class="input" id="st-<%= key %>" name="<%= key %>" rows="3" maxlength="1200"><%= site[key] %></textarea>
+        <% } else { %>
+          <input class="input" id="st-<%= key %>" name="<%= key %>" value="<%= site[key] %>" maxlength="200">
+        <% } %>
+      </div>
+    <% }) %>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('save', 'icon icon-sm') %> حفظ الإعدادات</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2><%- icon('database') %> حالة النظام</h2></div>
+  <div class="profile-rows">
+    <div class="profile-row"><span>قاعدة البيانات</span><b><%= dbDriver === 'postgres' ? 'Supabase / PostgreSQL (دائمة)' : 'SQLite محلية (تطوير)' %></b></div>
+    <div class="profile-row"><span>تخزين الملفات</span><b><%= storageDriver === 'supabase' ? 'Supabase Storage' : 'محلي (public/uploads)' %></b></div>
+    <div class="profile-row"><span>تسجيل الدخول عبر تلجرام</span><b><%= telegramEnabled ? 'مفعّل عبر @' + telegramBotUsername : 'غير مفعّل' %></b></div>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

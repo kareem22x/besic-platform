@@ -10,160 +10,122 @@
       <nav class="breadcrumb" aria-label="مسار التصفح">
         <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">الملف الشخصي</span>
       </nav>
-      <span class="eyebrow">حساب الطالب</span>
-      <h1>الملف الشخصي</h1>
-      <p>بياناتك الشخصية وطرق الدخول المرتبطة وملخص نشاطك في المنصة.</p>
+      <div class="account-head">
+        <span class="avatar avatar-lg" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
+        <div>
+          <span class="eyebrow">الملف الشخصي</span>
+          <h1><%= user.name %></h1>
+          <p>عضو في منصة <%= site.site_name %> منذ <%= formatDate(user.createdAt) %></p>
+        </div>
+        <div class="account-head-actions">
+          <a href="/account" class="btn btn-outline btn-sm"><%- icon('chart', 'icon icon-sm') %> لوحة التقدم</a>
+          <form method="post" action="/logout">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-ghost btn-sm"><%- icon('logout', 'icon icon-sm') %> تسجيل الخروج</button>
+          </form>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="section section-tight">
-    <div class="container">
-      <% if (saved) { %>
-        <div class="form-success mb-2" role="status">
-          <%- icon('check-circle') %>
-          <span>تم حفظ التعديلات بنجاح.</span>
-        </div>
-      <% } %>
-      <% if (error) { %>
-        <div class="form-error mb-2" role="alert">
-          <%- icon('alert') %>
-          <span><%= error %></span>
-        </div>
-      <% } %>
+  <section class="section-tight">
+    <div class="container profile-grid">
+      <% if (saved) { %><div class="alert alert-success" style="grid-column:1/-1"><%- icon('check-circle') %> تم حفظ بياناتك بنجاح.</div><% } %>
+      <% if (error) { %><div class="alert alert-error" style="grid-column:1/-1"><%- icon('alert') %> <%= error %></div><% } %>
 
-      <div class="account-head">
-        <div class="account-person">
-          <span class="avatar" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
-          <div>
-            <h1><%= user.name %></h1>
-            <p>
-              <span><%- icon('award', 'icon icon-sm') %> <%= planName %></span>
-              <span><%- icon('calendar', 'icon icon-sm') %> عضو منذ <%= formatDate(user.createdAt) %></span>
-              <% if (user.isAdmin) { %><span><%- icon('shield', 'icon icon-sm') %> مشرف المنصة</span><% } %>
-            </p>
-          </div>
+      <section class="panel">
+        <div class="panel-head">
+          <h2><%- icon('user') %> المعلومات الشخصية</h2>
         </div>
-        <div class="account-head-actions">
-          <a href="/account" class="btn btn-outline" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#fff">
-            <%- icon('chart') %> لوحة التقدم
-          </a>
-          <form method="post" action="/logout">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button type="submit" class="btn btn-outline" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#fff">
-              <%- icon('logout') %> تسجيل الخروج
-            </button>
-          </form>
-        </div>
-      </div>
-
-      <div class="account-grid">
-        <!-- ================= المعلومات الشخصية ================= -->
-        <section class="panel">
-          <div class="panel-head">
-            <h2><%- icon('user') %> المعلومات الشخصية</h2>
-            <span class="meta">رقم الحساب #<%= user.id %></span>
-          </div>
-
-          <form method="post" action="/profile" class="profile-form" novalidate>
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <form class="profile-form" method="post" action="/profile">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
             <label for="profile-name">الاسم الكامل</label>
-            <div class="row">
-              <input type="text" class="input" id="profile-name" name="name" value="<%= user.name %>" maxlength="60" autocomplete="name" required>
-              <button type="submit" class="btn btn-primary btn-sm"><%- icon('check') %> حفظ</button>
-            </div>
-            <p class="hint">حروف فقط (عربي أو إنجليزي) وحرفان على الأقل. يظهر اسمك في لوحة الحساب.</p>
-          </form>
-
-          <div class="profile-rows">
-            <div class="linked-row">
-              <%- icon('phone') %>
-              <div class="linked-info">
-                <b>رقم الجوال</b>
-                <span><%= user.phone ? 'يُستخدم للدخول برمز التحقق' : 'غير مربوط — اربطه من لوحة الحساب' %></span>
-              </div>
-              <% if (user.phone) { %><bdi class="profile-value" dir="ltr"><%= maskedPhone %></bdi><% } %>
-              <span class="badge <%= user.phone ? 'badge-success' : '' %>"><%= user.phone ? 'مربوط' : 'غير مربوط' %></span>
-            </div>
-
-            <div class="linked-row is-tg">
-              <%- icon('send') %>
-              <div class="linked-info">
-                <b>حساب تلجرام</b>
-                <span><%= user.telegramId ? 'يُستخدم للدخول بضغطة واحدة' : 'غير مربوط — اربطه من لوحة الحساب' %></span>
-              </div>
-              <% if (user.telegramId && user.telegramUsername) { %><bdi class="profile-value" dir="ltr">@<%= user.telegramUsername %></bdi><% } %>
-              <span class="badge <%= user.telegramId ? 'badge-success' : '' %>"><%= user.telegramId ? 'مربوط' : 'غير مربوط' %></span>
-            </div>
-
-            <div class="linked-row">
-              <%- icon('calendar') %>
-              <div class="linked-info">
-                <b>تاريخ الانضمام</b>
-                <span><%= formatDateTime(user.createdAt) %></span>
-              </div>
-            </div>
-
-            <div class="linked-row">
-              <%- icon('clock') %>
-              <div class="linked-info">
-                <b>آخر دخول</b>
-                <span><%= lastLoginAt ? formatDateTime(lastLoginAt) : '—' %></span>
-              </div>
-            </div>
+            <input type="text" class="input" id="profile-name" name="name" value="<%= user.name %>" maxlength="60" required>
+            <span class="hint">يظهر هذا الاسم في تقييماتك وفي لوحة الإدارة.</span>
           </div>
+          <button type="submit" class="btn btn-primary"><%- icon('save', 'icon icon-sm') %> حفظ التعديلات</button>
+        </form>
 
-          <p class="auth-note mt-2">لربط رقم جوال أو حساب تلجرام أو تغييرهما، انتقل إلى <a class="link" href="/account#linked">طرق الدخول</a> في لوحة الحساب.</p>
-        </section>
-
-        <!-- ================= ملخص النشاط ================= -->
-        <section class="panel">
-          <div class="panel-head">
-            <h2><%- icon('chart') %> ملخص النشاط</h2>
-            <a href="/account" class="link small">عرض التفاصيل</a>
+        <div class="profile-rows">
+          <div class="profile-row">
+            <span>الباقة الحالية</span>
+            <b><%= planName %></b>
           </div>
-
-          <div class="profile-stats">
-            <div class="profile-stat">
-              <b><%= progress.done %> / <%= progress.total %></b>
-              <span>دروس مكتملة</span>
-            </div>
-            <div class="profile-stat">
-              <b><%= activity.attempts %></b>
-              <span>اختبارات مكتملة</span>
-            </div>
-            <div class="profile-stat">
-              <b><%= activity.best ? activity.best + '%' : '—' %></b>
-              <span>أفضل نتيجة</span>
-            </div>
-            <div class="profile-stat">
-              <b><%= activity.avg ? activity.avg + '%' : '—' %></b>
-              <span>متوسط النتائج</span>
-            </div>
-            <div class="profile-stat">
-              <b><%= activity.plans %></b>
-              <span>خطط مذاكرة</span>
-            </div>
-            <div class="profile-stat">
-              <b><%= activity.orders %></b>
-              <span>طلبات اشتراك</span>
-            </div>
+          <div class="profile-row">
+            <span>رقم الجوال</span>
+            <b dir="ltr"><%= user.phone ? maskedPhone : 'غير مربوط' %></b>
           </div>
-
-          <div class="progress-big" style="margin-top:20px">
-            <div class="progress-track" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="نسبة إنجاز الدروس">
-              <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
-            </div>
-            <span class="pct"><%= progress.percent %>%</span>
+          <div class="profile-row">
+            <span>حساب تلجرام</span>
+            <b dir="ltr"><%= user.telegramUsername ? '@' + user.telegramUsername : (user.telegramId ? 'مربوط' : 'غير مربوط') %></b>
           </div>
-          <p class="small muted">نسبة إنجاز الدروس في مساراتك الدراسية.</p>
-
-          <div class="profile-links">
-            <a href="/courses" class="btn btn-ghost btn-sm"><%- icon('book') %> المسارات والشروحات</a>
-            <a href="/quiz" class="btn btn-ghost btn-sm"><%- icon('zap') %> الاختبارات</a>
-            <a href="/pricing" class="btn btn-ghost btn-sm"><%- icon('card') %> الباقات</a>
+          <div class="profile-row">
+            <span>تاريخ الانضمام</span>
+            <b><%= formatDate(user.createdAt) %></b>
           </div>
-        </section>
-      </div>
+          <div class="profile-row">
+            <span>آخر تسجيل دخول</span>
+            <b><%= lastLoginAt ? formatDateTime(lastLoginAt) : '—' %></b>
+          </div>
+          <% if (user.isAdmin) { %>
+            <div class="profile-row"><span>الصلاحية</span><b><span class="badge badge-gold">مشرف</span></b></div>
+          <% } %>
+        </div>
+        <p class="small muted mt-2">لإدارة طرق الدخول (ربط جوال أو تلجرام) افتح <a class="link" href="/account#linked">حسابي ← طرق الدخول المرتبطة</a>.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2><%- icon('chart') %> ملخص النشاط</h2>
+          <a href="/account" class="link small">التفاصيل</a>
+        </div>
+        <div class="profile-stats">
+          <div class="profile-stat">
+            <b><%= progress.done %></b>
+            <span>درس مكتمل</span>
+            <small>من <%= progress.total %></small>
+          </div>
+          <div class="profile-stat">
+            <b><%= progress.percent %>%</b>
+            <span>نسبة التقدم</span>
+            <small>في المنصة</small>
+          </div>
+          <div class="profile-stat">
+            <b><%= activity.attempts %></b>
+            <span>محاكي اختبار</span>
+            <small>محاولة</small>
+          </div>
+          <div class="profile-stat">
+            <b><%= activity.best %>%</b>
+            <span>أفضل نتيجة</span>
+            <small>أعلى نسبة</small>
+          </div>
+          <div class="profile-stat">
+            <b><%= activity.avg %>%</b>
+            <span>متوسط النتائج</span>
+            <small>لكل المحاولات</small>
+          </div>
+          <div class="profile-stat">
+            <b><%= activity.orders %></b>
+            <span>طلب اشتراك</span>
+            <small>إجمالي الطلبات</small>
+          </div>
+        </div>
+
+        <div class="progress-block mt-3">
+          <div class="progress-top"><span>تقدمك العام</span><b><%= progress.percent %>%</b></div>
+          <div class="progress-bar"><span style="width: <%= progress.percent %>%"></span></div>
+        </div>
+
+        <div class="profile-links">
+          <a href="/subjects" class="btn btn-outline btn-sm"><%- icon('book-open', 'icon icon-sm') %> المواد</a>
+          <a href="/quizzes" class="btn btn-outline btn-sm"><%- icon('zap', 'icon icon-sm') %> المحاكيات</a>
+          <a href="/files" class="btn btn-outline btn-sm"><%- icon('folder', 'icon icon-sm') %> الملفات</a>
+          <a href="/#reviews" class="btn btn-outline btn-sm"><%- icon('star', 'icon icon-sm') %> <%= review ? 'تقييمك' : 'أضف تقييماً' %></a>
+          <% if (user.isAdmin) { %><a href="/admin" class="btn btn-primary btn-sm"><%- icon('sliders', 'icon icon-sm') %> لوحة التحكم</a><% } %>
+        </div>
+      </section>
     </div>
   </section>
 </main>

@@ -52,7 +52,12 @@ function isValidName(name) {
 }
 
 function cleanName(name) {
-  return String(name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  return String(name || '')
+    .replace(/[<>]/g, '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 60);
 }
 
 /** Only allow same-site relative redirects. */
@@ -83,7 +88,12 @@ function formatNumber(n) {
   return Number(n || 0).toLocaleString('en-US');
 }
 
+/** Wrap an async Express handler so rejected promises reach the error middleware. */
+function ah(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
 module.exports = {
   escapeHtml, sha256, safeEqual, randomToken, randomNumericCode, shuffle,
-  isValidName, cleanName, safeNext, formatDateTime, formatDate, formatNumber,
+  isValidName, cleanName, safeNext, formatDateTime, formatDate, formatNumber, ah,
 };

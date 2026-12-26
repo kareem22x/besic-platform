@@ -10,33 +10,26 @@
       <nav class="breadcrumb" aria-label="مسار التصفح">
         <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">الباقات</span>
       </nav>
-      <span class="eyebrow">باقات الاشتراك</span>
-      <h1>اختر الباقة المناسبة لهدفك</h1>
-      <p>دفع مرة واحدة للفصل كامل مع وصول فوري لجميع الشروحات والتحديثات. كل الباقات تشمل المحاكي وخطة المذاكرة.</p>
+      <span class="eyebrow">الباقات والاشتراك</span>
+      <h1>اختر الباقة التي تناسب رحلتك</h1>
+      <p>ابدأ مجاناً، وارتقِ إلى باقة التأسيس أو الباقة الشاملة VIP عندما تكون جاهزاً للالتزام الكامل.</p>
     </div>
   </section>
 
-  <section class="section section-tight">
+  <section class="section-tight">
     <div class="container">
-      <% if (user && user.isPaid) { %>
-        <div class="form-success mb-3">
-          <%- icon('check-circle') %>
-          <span>أنت مشترك حالياً في <b><%= plans.find(function (p) { return p.code === user.effectivePlan; })?.name || 'باقة مدفوعة' %></b> — فعّالة حتى <%= formatDate(user.planExpiresAt) %>.</span>
-        </div>
-      <% } %>
-
       <div class="pricing-grid">
-        <% plans.forEach(function (p) { %>
-          <div class="price-card <%= p.is_featured ? 'is-featured' : '' %>">
-            <% if (p.badge) { %><span class="price-badge"><%= p.badge %></span><% } %>
-            <h3><%= p.name %></h3>
-            <p class="price-tagline"><%= p.tagline %></p>
-            <div class="price-amount">
-              <b><%= p.price %></b>
-              <span><%= p.price === 0 ? 'ريال' : p.period %></span>
+        <% plans.forEach((p) => { %>
+          <div class="plan-card <%= p.is_featured ? 'is-featured' : '' %> reveal">
+            <% if (p.badge) { %><span class="plan-badge"><%- icon('star-filled', 'icon icon-sm') %> <%= p.badge %></span><% } %>
+            <h2><%= p.name %></h2>
+            <p class="plan-tagline"><%= p.tagline %></p>
+            <div class="plan-price">
+              <b><%= formatNumber(p.price) %></b>
+              <span>ريال<% if (p.period) { %> <small><%= p.period %></small><% } %></span>
             </div>
-            <ul class="price-features">
-              <% p.features.forEach(function (f) { %>
+            <ul class="plan-features">
+              <% p.features.forEach((f) => { %>
                 <li class="<%= f.included ? 'is-on' : 'is-off' %>">
                   <%- icon(f.included ? 'check-circle' : 'x-circle') %>
                   <span><%= f.text %></span>
@@ -45,7 +38,7 @@
             </ul>
 
             <% if (p.price === 0) { %>
-              <a href="<%= user ? '/courses' : '/login?next=%2Fcourses' %>" class="btn btn-outline btn-lg btn-block"><%= p.cta %></a>
+              <a href="<%= user ? '/subjects' : '/login?next=%2Fsubjects' %>" class="btn btn-outline btn-lg btn-block"><%= p.cta %></a>
             <% } else if (user && user.effectivePlan === p.code) { %>
               <button type="button" class="btn btn-ghost btn-lg btn-block" disabled>باقتك الحالية ✓</button>
             <% } else { %>
@@ -73,9 +66,9 @@
         <%- icon('info') %>
         <div>
           <b>كيف يتم تفعيل الاشتراك؟</b><br>
-          <%= paymentNote %>
-          <% if (supportTelegram) { %>
-            حساب الدعم: <a class="link" href="https://t.me/<%= supportTelegram %>" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@<%= supportTelegram %></bdi></a>
+          <%= site.payment_note || paymentNote %>
+          <% if (site.support_telegram || supportTelegram) { %>
+            حساب الدعم: <a class="link" href="https://t.me/<%= site.support_telegram || supportTelegram %>" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@<%= site.support_telegram || supportTelegram %></bdi></a>
           <% } %>
         </div>
       </div>
@@ -83,7 +76,6 @@
   </section>
 </main>
 
-<!-- نافذة تأكيد الطلب -->
 <dialog class="modal" id="order-dialog" aria-labelledby="order-dialog-title">
   <div class="modal-card">
     <div class="modal-head">
@@ -115,7 +107,7 @@
           <span>رقم الطلب</span>
           <b id="order-ref"></b>
         </div>
-        <p class="modal-note"><%- icon('send') %> <span id="order-payment-note"><%= paymentNote %></span></p>
+        <p class="modal-note"><%- icon('send') %> <span id="order-payment-note"><%= site.payment_note || paymentNote %></span></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-dialog-close>إغلاق</button>
           <a href="/account" class="btn btn-primary">حسابي</a>

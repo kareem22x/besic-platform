@@ -1,128 +1,193 @@
 'use strict';
 
+/**
+ * طبقة قاعدة البيانات (غير متزامنة) — تعمل بمحرّكين:
+ *  - PostgreSQL (Supabase) عندما يكون DATABASE_URL مضبوطاً — للاستخدام في الإنتاج.
+ *  - SQLite المدمجة في Node (node:sqlite) محلياً وللاختبارات.
+ *
+ * كل الاستعلامات تُكتب بعلامات ? وتُحوَّل تلقائياً إلى $1..$n لـ PostgreSQL.
+ */
+
 const fs = require('fs');
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
 const config = require('../config');
-const { SUBJECTS, LESSONS, QUESTIONS, PLANS } = require('./seed-data');
+const { seedDefaults } = require('./seed');
 
-// Node's built-in SQLite (Node >= 22.13, no native dependency — works on any OS/architecture).
-const db = new DatabaseSync(config.dbFile);
-try {
-  db.exec('PRAGMA journal_mode = WAL');
-} catch (err) {
-  console.warn('[db] WAL mode unavailable:', err.message);
+const usePg = Boolean(config.databaseUrl);
+
+let pool = null;
+let sqlite = null;
+let readyPromise = null;
+
+function toPgSql(sql) {
+  let i = 0;
+  return sql.replace(/\?/g, () => `$${++i}`);
 }
-db.exec('PRAGMA foreign_keys = ON');
-db.exec('PRAGMA busy_timeout = 5000');
 
-const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-db.exec(schema);
+function normalizeParams(params) {
+  return (params || []).map((p) => {
+    if (p === undefined) return null;
+    if (typeof p === 'boolean') return p ? 1 : 0;
+    return p;
+  });
+}
 
-/** Run fn inside a transaction; rolls back on any error. Returns a callable wrapper. */
-function transaction(fn) {
-  return (...args) => {
-    db.exec('BEGIN IMMEDIATE');
+/* ----------------------------- SQLite engine ----------------------------- */
+function initSqlite() {
+  const { DatabaseSync } = require('node:sqlite');
+  fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
+  sqlite = new DatabaseSync(config.dbFile);
+  try {
+    sqlite.exec('PRAGMA journal_mode = WAL');
+  } catch (err) {
+    console.warn('[db] WAL mode unavailable:', err.message);
+  }
+  sqlite.exec('PRAGMA foreign_keys = ON');
+  sqlite.exec('PRAGMA busy_timeout = 5000');
+  const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  sqlite.exec(schema);
+}
+
+function sqliteRun(sql, params) {
+  const stmt = sqlite.prepare(sql);
+  const info = stmt.run(...normalizeParams(params));
+  return { changes: Number(info.changes || 0) };
+}
+function sqliteAll(sql, params) {
+  const stmt = sqlite.prepare(sql);
+  return stmt.all(...normalizeParams(params));
+}
+
+/* --------------------------- PostgreSQL engine --------------------------- */
+function initPg() {
+  const { Pool } = require('pg');
+  const conn = config.databaseUrl;
+  const needSsl = !/sslmode=disable/.test(conn) && !/localhost|127\.0\.0\.1/.test(conn);
+  pool = new Pool({
+    connectionString: conn,
+    max: Number(process.env.PG_POOL_MAX || 3),
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000,
+    ssl: needSsl ? { rejectUnauthorized: false } : false,
+  });
+  pool.on('error', (err) => console.warn('[db] pg pool error:', err.message));
+}
+
+async function pgRun(sql, params, client) {
+  const res = await (client || pool).query(toPgSql(sql), normalizeParams(params));
+  return { changes: Number(res.rowCount || 0) };
+}
+async function pgAll(sql, params, client) {
+  const res = await (client || pool).query(toPgSql(sql), normalizeParams(params));
+  return res.rows;
+}
+
+/* ------------------------------- Public API ------------------------------ */
+async function init() {
+  if (usePg) {
+    initPg();
+    if (process.env.DB_AUTO_MIGRATE === '1') {
+      const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+      await pool.query(schema);
+      await seedDefaults({ all, get, run });
+    }
+  } else {
+    initSqlite();
+    await seedDefaults({ all, get, run });
+  }
+}
+
+/** Resolves once the database is ready (idempotent). */
+function ready() {
+  if (!readyPromise) readyPromise = init();
+  return readyPromise;
+}
+
+async function all(sql, params = []) {
+  if (usePg) return pgAll(sql, params);
+  return sqliteAll(sql, params);
+}
+
+async function get(sql, params = []) {
+  const rows = await all(sql, params);
+  return rows[0] || null;
+}
+
+async function run(sql, params = []) {
+  if (usePg) return pgRun(sql, params);
+  return sqliteRun(sql, params);
+}
+
+/** Run fn inside a transaction. fn receives { all, get, run } bound to the transaction. */
+async function tx(fn) {
+  if (usePg) {
+    const client = await pool.connect();
     try {
-      const result = fn(...args);
-      db.exec('COMMIT');
+      await client.query('BEGIN');
+      const t = {
+        all: (sql, params = []) => pgAll(sql, params, client),
+        get: async (sql, params = []) => (await pgAll(sql, params, client))[0] || null,
+        run: (sql, params = []) => pgRun(sql, params, client),
+      };
+      const result = await fn(t);
+      await client.query('COMMIT');
       return result;
     } catch (err) {
       try {
-        db.exec('ROLLBACK');
+        await client.query('ROLLBACK');
       } catch (_) {
-        /* ignore rollback failures */
+        /* ignore */
       }
       throw err;
+    } finally {
+      client.release();
     }
-  };
+  }
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    const result = await fn({ all, get, run });
+    sqlite.exec('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      sqlite.exec('ROLLBACK');
+    } catch (_) {
+      /* ignore */
+    }
+    throw err;
+  }
 }
 
-/** True when an error is a UNIQUE / PRIMARY KEY constraint violation (node:sqlite or better-sqlite3 shape). */
+/** True for UNIQUE / PRIMARY KEY violations (node:sqlite or PostgreSQL). */
 function isUniqueViolation(err) {
   if (!err) return false;
+  if (err.code === '23505') return true;
   const code = err.errcode != null ? Number(err.errcode) : null;
   if (code === 19 || code === 2067 || code === 1555) return true;
   return /SQLITE_CONSTRAINT/i.test(String(err.code || '')) || /UNIQUE constraint failed|PRIMARY KEY/i.test(String(err.message || ''));
 }
 
-/** Seed content tables only when they are empty (idempotent). */
-function seedIfEmpty() {
-  const lessonCount = db.prepare('SELECT COUNT(*) AS c FROM lessons').get().c;
-  if (lessonCount > 0) return;
-
-  const insertLesson = db.prepare(`
-    INSERT INTO lessons (slug, subject, subject_label, title, teacher, lessons_count, duration, icon, tag, summary, content_json, has_truth_table, is_free, sort_order)
-    VALUES (@slug, @subject, @subject_label, @title, @teacher, @lessons_count, @duration, @icon, @tag, @summary, @content_json, @has_truth_table, @is_free, @sort_order)
-  `);
-  const insertQuestion = db.prepare(`
-    INSERT INTO questions (subject, subject_label, question, options_json, correct_index, explanation)
-    VALUES (@subject, @subject_label, @question, @options_json, @correct_index, @explanation)
-  `);
-  const insertPlan = db.prepare(`
-    INSERT INTO plans (code, name, tagline, price, period, features_json, is_featured, badge, cta, sort_order)
-    VALUES (@code, @name, @tagline, @price, @period, @features_json, @is_featured, @badge, @cta, @sort_order)
-  `);
-
-  transaction(() => {
-    for (const l of LESSONS) {
-      insertLesson.run({
-        slug: l.slug,
-        subject: l.subject,
-        subject_label: l.subject_label,
-        title: l.title,
-        teacher: l.teacher,
-        lessons_count: l.lessons_count,
-        duration: l.duration,
-        icon: l.icon,
-        tag: l.tag,
-        summary: l.summary,
-        content_json: JSON.stringify(l.content),
-        has_truth_table: l.has_truth_table,
-        is_free: l.is_free,
-        sort_order: l.sort_order,
-      });
-    }
-    for (const q of QUESTIONS) {
-      insertQuestion.run({
-        subject: q.subject,
-        subject_label: q.subject_label,
-        question: q.question,
-        options_json: JSON.stringify(q.options),
-        correct_index: q.correct_index,
-        explanation: q.explanation,
-      });
-    }
-    for (const p of PLANS) {
-      insertPlan.run({
-        code: p.code,
-        name: p.name,
-        tagline: p.tagline,
-        price: p.price,
-        period: p.period,
-        features_json: JSON.stringify(p.features),
-        is_featured: p.is_featured,
-        badge: p.badge,
-        cta: p.cta,
-        sort_order: p.sort_order,
-      });
-    }
-  })();
-}
-
-function subjectMeta(key) {
-  return SUBJECTS.find((s) => s.key === key) || { key, label: key, icon: 'book', color: '#0F3D4C', desc: '' };
-}
-
-/** Remove expired sessions and stale OTP rows. */
-function cleanupExpired() {
+/** Best-effort cleanup of expired sessions / OTP rows / stale Telegram requests. */
+async function cleanupExpired() {
   const now = new Date().toISOString();
-  db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
-  db.prepare('DELETE FROM otp_codes WHERE created_at <= ?').run(new Date(Date.now() - 24 * 3600 * 1000).toISOString());
-  db.prepare('DELETE FROM tg_login_requests WHERE expires_at <= ?').run(new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+  const dayAgo = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  try {
+    await run('DELETE FROM sessions WHERE expires_at <= ?', [now]);
+    await run('DELETE FROM otp_codes WHERE created_at <= ?', [dayAgo]);
+    await run('DELETE FROM tg_login_requests WHERE expires_at <= ?', [dayAgo]);
+  } catch (err) {
+    console.warn('[db] cleanup skipped:', err.message);
+  }
 }
 
-seedIfEmpty();
-cleanupExpired();
-
-module.exports = { db, transaction, isUniqueViolation, seedIfEmpty, cleanupExpired, subjectMeta, SUBJECTS };
+module.exports = {
+  usePg,
+  ready,
+  all,
+  get,
+  run,
+  tx,
+  isUniqueViolation,
+  cleanupExpired,
+  driver: usePg ? 'postgres' : 'sqlite',
+};

@@ -1,0 +1,106 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('plus') %> إضافة تقييم يدوياً</h2>
+    <span class="muted small">مناسب للتقييمات التي تصلك عبر تلجرام أو استبيانات الطلاب</span>
+  </div>
+  <form method="post" action="/admin/reviews" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="rv-name">الاسم *</label>
+      <input class="input" id="rv-name" name="name" maxlength="60" required placeholder="مثال: عبدالله القحطاني">
+    </div>
+    <div class="field">
+      <label for="rv-label">اللقب (اختياري)</label>
+      <input class="input" id="rv-label" name="label" maxlength="40" placeholder="مثال: طالب ثانوي">
+    </div>
+    <div class="field">
+      <label for="rv-stars">التقييم</label>
+      <select class="input" id="rv-stars" name="stars">
+        <% [5, 4, 3, 2, 1].forEach((n) => { %><option value="<%= n %>"><%= n %> نجوم</option><% }) %>
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="rv-comment">نص التقييم *</label>
+      <input class="input" id="rv-comment" name="comment" maxlength="600" required placeholder="رأي الطالب في المنصة">
+    </div>
+    <div class="field">
+      <label class="check-row"><input type="checkbox" name="is_approved" value="1" checked> منشور مباشرة</label>
+    </div>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('plus', 'icon icon-sm') %> إضافة التقييم</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('star') %> التقييمات <span class="count-pill"><%= reviews.length %></span></h2>
+  </div>
+  <% if (reviews.length === 0) { %>
+    <p class="muted small">لا توجد تقييمات بعد. ستظهر هنا تقييمات الطلاب المرسلة من الصفحة الرئيسية.</p>
+  <% } else { %>
+    <div class="entity-list">
+      <% reviews.forEach((r) => { %>
+        <details class="entity-item">
+          <summary>
+            <span class="review-avatar"><%= r.name.trim().charAt(0) %></span>
+            <span class="entity-main">
+              <b><%= r.name %> <small class="muted">· <%= r.label || 'طالب' %></small></b>
+              <small>
+                <%- include('../partials/stars', { n: r.stars, size: 'sm' }) %>
+                <%= r.comment.slice(0, 80) %><%= r.comment.length > 80 ? '…' : '' %>
+              </small>
+            </span>
+            <span class="badge <%= r.is_approved ? 'badge-success' : 'badge-gold' %>"><%= r.is_approved ? 'منشور' : 'بانتظار الاعتماد' %></span>
+            <span class="entity-caret"><%- icon('chevron-down', 'icon icon-sm') %></span>
+          </summary>
+          <div class="entity-body">
+            <form method="post" action="/admin/reviews/<%= r.id %>" class="form-grid">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="action" value="save">
+              <div class="field">
+                <label>الاسم</label>
+                <input class="input" name="name" value="<%= r.name %>" maxlength="60">
+              </div>
+              <div class="field">
+                <label>اللقب</label>
+                <input class="input" name="label" value="<%= r.label %>" maxlength="40">
+              </div>
+              <div class="field">
+                <label>التقييم</label>
+                <select class="input" name="stars">
+                  <% [5, 4, 3, 2, 1].forEach((n) => { %><option value="<%= n %>" <%= r.stars === n ? 'selected' : '' %>><%= n %> نجوم</option><% }) %>
+                </select>
+              </div>
+              <div class="field field-wide">
+                <label>النص</label>
+                <textarea class="input" name="comment" rows="2" maxlength="600"><%= r.comment %></textarea>
+              </div>
+              <div class="field field-end">
+                <button type="submit" class="btn btn-primary btn-sm"><%- icon('save', 'icon icon-sm') %> حفظ التعديلات</button>
+              </div>
+            </form>
+            <div class="entity-links">
+              <form method="post" action="/admin/reviews/<%= r.id %>" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="action" value="<%= r.is_approved ? 'hide' : 'approve' %>">
+                <button type="submit" class="btn <%= r.is_approved ? 'btn-outline' : 'btn-success' %> btn-xs">
+                  <%- icon(r.is_approved ? 'eye-off' : 'check', 'icon icon-xs') %> <%= r.is_approved ? 'إخفاء من الموقع' : 'اعتماد ونشر' %>
+                </button>
+              </form>
+              <form method="post" action="/admin/reviews/<%= r.id %>/delete" data-confirm="حذف تقييم <%= r.name %>؟" class="entity-delete">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger btn-xs"><%- icon('trash', 'icon icon-xs') %> حذف</button>
+              </form>
+            </div>
+            <p class="muted small mt-1">أُرسل: <%= formatDateTime(r.created_at) %><% if (r.user_phone) { %> · جوال: <bdi dir="ltr"><%= r.user_phone %></bdi><% } %></p>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

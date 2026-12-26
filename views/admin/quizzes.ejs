@@ -1,0 +1,74 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('plus') %> إنشاء محاكي اختبار جديد</h2>
+  </div>
+  <form method="post" action="/admin/quizzes" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field field-wide">
+      <label for="qz-title">عنوان المحاكي *</label>
+      <input class="input" id="qz-title" name="title" maxlength="160" required placeholder="مثال: محاكي الرياضيات — الوحدة الأولى">
+    </div>
+    <div class="field">
+      <label for="qz-subject">المادة</label>
+      <select class="input" id="qz-subject" name="subject_id">
+        <option value="">شامل (بدون مادة)</option>
+        <% subjects.forEach((s) => { %><option value="<%= s.id %>"><%= s.title %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="qz-duration">المدة (دقائق)</label>
+      <input class="input" id="qz-duration" name="duration_min" type="number" min="1" max="600" value="20">
+    </div>
+    <div class="field">
+      <label for="qz-pass">نسبة النجاح %</label>
+      <input class="input" id="qz-pass" name="pass_percent" type="number" min="0" max="100" value="60">
+    </div>
+    <div class="field field-wide">
+      <label for="qz-desc">الوصف</label>
+      <input class="input" id="qz-desc" name="description" maxlength="500" placeholder="وصف يظهر للطالب قبل بدء المحاكي">
+    </div>
+    <div class="field">
+      <label class="check-row"><input type="checkbox" name="is_published" value="1" checked> منشور</label>
+    </div>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('plus', 'icon icon-sm') %> إنشاء المحاكي</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('zap') %> المحاكيات <span class="count-pill"><%= quizzes.length %></span></h2>
+  </div>
+  <% if (quizzes.length === 0) { %>
+    <p class="muted small">لا توجد محاكيات بعد. أنشئ أول محاكي من النموذج أعلاه ثم أضف أسئلته.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>المحاكي</th><th>المادة</th><th>الأسئلة</th><th>المدة</th><th>المحاولات</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+          <% quizzes.forEach((q) => { %>
+            <tr>
+              <td>
+                <b><%= q.title %></b>
+                <% if (q.description) { %><small class="muted block"><%= q.description.slice(0, 70) %></small><% } %>
+              </td>
+              <td><%= q.subject_title || 'شامل' %></td>
+              <td class="num"><%= formatNumber(q.questions_count) %></td>
+              <td class="num"><%= q.duration_min %> د</td>
+              <td class="num"><%= formatNumber(q.attempts_count) %></td>
+              <td><span class="badge <%= q.is_published ? 'badge-success' : 'badge-muted' %>"><%= q.is_published ? 'منشور' : 'مخفي' %></span></td>
+              <td class="row-actions">
+                <a href="/admin/quizzes/<%= q.id %>" class="btn btn-outline btn-xs"><%- icon('edit', 'icon icon-xs') %> الأسئلة والإعدادات</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

@@ -10,3 +10,4 @@ test
 .vercel
 .git
 *.md
+public/uploads

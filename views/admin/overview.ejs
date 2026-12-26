@@ -1,0 +1,152 @@
+<%- include('partials/top') %>
+
+<div class="admin-cards">
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('users') %></span>
+    <div><b><%= formatNumber(stats.users) %></b><span>إجمالي الطلاب</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico is-gold"><%- icon('award') %></span>
+    <div><b><%= formatNumber(stats.paidUsers) %></b><span>مشترك مدفوع</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('book-open') %></span>
+    <div><b><%= formatNumber(stats.lessons) %></b><span>درس</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('layers') %></span>
+    <div><b><%= formatNumber(stats.subjects) %></b><span>مادة</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('zap') %></span>
+    <div><b><%= formatNumber(stats.quizzes) %></b><span>محاكي اختبار</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('clipboard') %></span>
+    <div><b><%= formatNumber(stats.questions) %></b><span>سؤال</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico is-mint"><%- icon('folder') %></span>
+    <div><b><%= formatNumber(stats.files) %></b><span>ملف</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('star') %></span>
+    <div><b><%= formatNumber(stats.pendingReviews) %></b><span>تقييم بانتظار الاعتماد</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico is-gold"><%- icon('card') %></span>
+    <div><b><%= formatNumber(stats.pendingOrders) %></b><span>طلب اشتراك معلّق</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('trophy') %></span>
+    <div><b><%= formatNumber(stats.attempts) %></b><span>محاولة اختبار</span></div>
+  </div>
+</div>
+
+<div class="admin-grid-2">
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('chart') %> تسجيلات آخر 7 أيام</h2>
+    </div>
+    <div class="bars-chart" role="img" aria-label="مخطط التسجيلات اليومية">
+      <% days.forEach((d) => { %>
+        <div class="bar-col">
+          <span class="bar-val"><%= d.count %></span>
+          <span class="bar-fill" style="height: <%= Math.round((d.count / maxDay) * 100) %>%"></span>
+          <span class="bar-label"><%= d.label %></span>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('card') %> طلبات بانتظار المراجعة</h2>
+      <a href="/admin/orders" class="link small">كل الطلبات</a>
+    </div>
+    <% if (pending.length === 0) { %>
+      <p class="muted small">لا توجد طلبات معلّقة حالياً. 🎉</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>الطالب</th><th>الباقة</th><th>المبلغ</th><th>التاريخ</th><th></th></tr></thead>
+          <tbody>
+            <% pending.forEach((o) => { %>
+              <tr>
+                <td><%= o.user_name || '—' %></td>
+                <td><%= o.plan_name || o.plan_code %></td>
+                <td class="num"><%= formatNumber(o.amount) %> ريال</td>
+                <td><%= formatDate(o.created_at) %></td>
+                <td class="row-actions">
+                  <form method="post" action="/admin/orders/<%= o.id %>" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="action" value="approve">
+                    <button type="submit" class="btn btn-success btn-xs"><%- icon('check', 'icon icon-xs') %> تفعيل</button>
+                  </form>
+                  <form method="post" action="/admin/orders/<%= o.id %>" class="inline-form" data-confirm="رفض هذا الطلب؟">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="action" value="reject">
+                    <button type="submit" class="btn btn-ghost btn-xs">رفض</button>
+                  </form>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('user-plus') %> أحدث الطلاب</h2>
+      <a href="/admin/students" class="link small">كل الطلاب</a>
+    </div>
+    <% if (recentUsers.length === 0) { %>
+      <p class="muted small">لا يوجد طلاب مسجلون بعد.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>الاسم</th><th>الجوال</th><th>الباقة</th><th>التسجيل</th></tr></thead>
+          <tbody>
+            <% recentUsers.forEach((u) => { %>
+              <tr>
+                <td><a class="link" href="/admin/students/<%= u.id %>"><%= u.name %></a></td>
+                <td dir="ltr"><%= u.phone || '—' %></td>
+                <td><%= u.plan_code === 'free' ? 'مجاني' : u.plan_code %></td>
+                <td><%= formatDate(u.created_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('zap') %> أحدث نتائج المحاكيات</h2>
+    </div>
+    <% if (recentAttempts.length === 0) { %>
+      <p class="muted small">لا توجد محاولات اختبار بعد.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>المحاكي</th><th>النتيجة</th><th>النسبة</th><th>التاريخ</th></tr></thead>
+          <tbody>
+            <% recentAttempts.forEach((a) => { const pct = a.total ? Math.round((a.score / a.total) * 100) : 0; %>
+              <tr>
+                <td><%= a.quiz_title || '—' %></td>
+                <td class="num"><%= a.score %> / <%= a.total %></td>
+                <td><span class="badge <%= pct >= 80 ? 'badge-success' : pct >= 50 ? 'badge-gold' : 'badge-danger' %>"><%= pct %>%</span></td>
+                <td><%= formatDateTime(a.finished_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include('partials/bottom') %>

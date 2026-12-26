@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<body data-page="quiz" data-auth="<%= user ? '1' : '0' %>">
+<body data-page="quizzes" data-auth="<%= user ? '1' : '0' %>">
 <%- include('partials/icons') %>
 <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
 <%- include('partials/header') %>
@@ -8,107 +8,94 @@
   <section class="page-head">
     <div class="container">
       <nav class="breadcrumb" aria-label="مسار التصفح">
-        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">التجميعات والاختبارات</span>
+        <a href="/">الرئيسية</a><span class="sep">/</span>
+        <a href="/quizzes">محاكيات الاختبار</a><span class="sep">/</span>
+        <span class="current"><%= quiz.title %></span>
       </nav>
-      <span class="eyebrow">التجميعات والاختبارات</span>
-      <h1>محاكي اختبار التحصيلي</h1>
-      <p>اختر المادة وابدأ التدريب مع مؤقت زمني وحل تفصيلي خطوة بخطوة لكل سؤال. <%= user ? 'نتائجك تُحفظ تلقائياً في حسابك.' : 'سجّل دخولك لحفظ نتائجك في حسابك.' %></p>
+      <span class="eyebrow"><%= subject ? subject.title : 'محاكي اختبار' %></span>
+      <h1><%= quiz.title %></h1>
+      <p><%= quiz.description || 'أجب على الأسئلة قبل انتهاء المؤقت، ثم اطّلع على نتيجتك والحل التفصيلي.' %></p>
+      <div class="subject-head-stats">
+        <span class="pill"><%- icon('clipboard', 'icon icon-sm') %> <%= formatNumber(questionsCount) %> سؤال</span>
+        <span class="pill"><%- icon('clock', 'icon icon-sm') %> <%= quiz.duration_min %> دقيقة</span>
+        <span class="pill"><%- icon('target', 'icon icon-sm') %> النجاح <%= quiz.pass_percent %>%</span>
+      </div>
     </div>
   </section>
 
-  <section class="section section-tight">
-    <div class="container">
-      <div class="quiz-shell" id="quiz-app"
-           data-initial-subject="<%= initialSubject %>"
-           data-seconds-per-question="<%= secondsPerQuestion %>">
+  <section class="section-tight">
+    <div class="container quiz-wrap" id="quiz-app" data-quiz-id="<%= quiz.id %>" data-pass="<%= quiz.pass_percent %>" data-saved="<%= user ? '1' : '0' %>">
 
-        <div class="quiz-tabs" role="tablist" aria-label="اختر مادة الاختبار">
-          <button type="button" class="quiz-tab" data-quiz-subject="all" role="tab" aria-selected="false">
-            شامل <span class="count"><%= totalQuestions %></span>
-          </button>
-          <% subjects.forEach(function (s) { %>
-            <button type="button" class="quiz-tab" data-quiz-subject="<%= s.key %>" role="tab" aria-selected="false">
-              <%= s.label %> <span class="count"><%= counts[s.key] %></span>
-            </button>
-          <% }) %>
+      <% if (questionsCount === 0) { %>
+        <div class="empty-state">
+          <span class="empty-ico"><%- icon('clipboard') %></span>
+          <h3>لم تُضف أسئلة لهذا المحاكي بعد</h3>
+          <p>عُد قريباً أو جرّب محاكياً آخر.</p>
+          <a href="/quizzes" class="btn btn-outline">كل المحاكيات</a>
+        </div>
+      <% } else { %>
+        <!-- شاشة البداية -->
+        <div class="quiz-start panel" id="quiz-start">
+          <span class="quiz-start-ico"><%- icon('zap') %></span>
+          <h2>جاهز لبدء المحاكي؟</h2>
+          <ul class="quiz-rules">
+            <li><%- icon('clock', 'icon icon-sm') %> المدة الكاملة للمحاكي <b><%= quiz.duration_min %> دقيقة</b>، ويُسلَّم تلقائياً عند انتهاء الوقت.</li>
+            <li><%- icon('clipboard', 'icon icon-sm') %> عدد الأسئلة <b><%= formatNumber(questionsCount) %></b>، ويُعرض سؤال واحد في كل مرة.</li>
+            <li><%- icon('check-circle', 'icon icon-sm') %> بعد اختيار الإجابة يظهر لك التصحيح والشرح فوراً.</li>
+            <li><%- icon('trophy', 'icon icon-sm') %> درجة النجاح <b><%= quiz.pass_percent %>%</b><% if (!user) { %> — <a class="link" href="/login?next=<%= encodeURIComponent('/quizzes/' + quiz.id) %>">سجّل دخولك</a> لحفظ نتيجتك في حسابك<% } %>.</li>
+          </ul>
+          <button type="button" class="btn btn-primary btn-lg" id="quiz-begin-btn"><%- icon('play') %> ابدأ الاختبار الآن</button>
         </div>
 
-        <div class="quiz-card">
-          <div class="quiz-top">
-            <div class="quiz-top-right">
-              <span class="quiz-badge" id="quiz-badge">شامل</span>
-              <span class="quiz-counter" id="quiz-counter">—</span>
+        <!-- شاشة الأسئلة -->
+        <div class="quiz-stage panel" id="quiz-stage" hidden>
+          <div class="quiz-bar">
+            <div class="quiz-bar-info">
+              <span class="chip" id="quiz-progress-text">السؤال 1 من <%= questionsCount %></span>
+              <span class="quiz-timer" id="quiz-timer"><%- icon('clock', 'icon icon-sm') %> <b>--:--</b></span>
             </div>
-            <div class="quiz-top-left">
-              <span class="quiz-timer" id="quiz-timer" aria-label="الوقت المتبقي">
-                <%- icon('clock', 'icon icon-sm') %> <span id="quiz-timer-text" dir="ltr">00:00</span>
-              </span>
-              <span class="quiz-score" aria-label="النقاط"><%- icon('star', 'icon icon-sm') %> <span id="quiz-score">0</span></span>
-            </div>
-          </div>
-          <div class="quiz-progress"><div class="progress-fill" id="quiz-progress" style="width:0%"></div></div>
-
-          <!-- شاشة البداية -->
-          <div class="quiz-start" id="quiz-start">
-            <div class="quiz-start-icon"><%- icon('zap') %></div>
-            <h2 id="quiz-start-title">جاهز تبدأ الاختبار؟</h2>
-            <p id="quiz-start-desc">اختر المادة من الأعلى ثم ابدأ. الأسئلة تُعرض بشكل عشوائي، ولكل سؤال مؤقت، وبعد اختيار الإجابة يظهر الحل التفصيلي فوراً.</p>
-            <div class="quiz-rules">
-              <div class="quiz-rule"><%- icon('clipboard') %><b id="rule-count">—</b> عدد الأسئلة</div>
-              <div class="quiz-rule"><%- icon('clock') %><b><%= secondsPerQuestion %> ثانية</b> لكل سؤال</div>
-              <div class="quiz-rule"><%- icon('sparkles') %><b>حل تفصيلي</b> بعد كل سؤال</div>
-            </div>
-            <button type="button" class="btn btn-primary btn-lg" id="quiz-start-btn"><%- icon('play') %> ابدأ الاختبار الآن</button>
+            <div class="progress-bar"><span id="quiz-progress-fill" style="width: 0%"></span></div>
           </div>
 
-          <!-- التحميل -->
-          <div class="quiz-loading" id="quiz-loading" hidden>
-            <div class="spinner" aria-hidden="true"></div>
-            جاري تجهيز الأسئلة...
-          </div>
-
-          <!-- السؤال -->
-          <div class="quiz-body" id="quiz-step" hidden>
-            <h2 class="quiz-question" id="quiz-question"></h2>
+          <div class="quiz-question">
+            <h2 id="quiz-question-text"></h2>
             <div class="quiz-options" id="quiz-options" role="group" aria-label="خيارات الإجابة"></div>
-            <div class="quiz-explain" id="quiz-explain" hidden>
-              <span class="exp-icon" id="quiz-explain-icon" aria-hidden="true"></span>
-              <div>
-                <b id="quiz-explain-title"></b>
-                <span id="quiz-explain-text"></span>
-              </div>
+            <div class="quiz-feedback" id="quiz-feedback" hidden></div>
+            <div class="quiz-stage-actions">
+              <button type="button" class="btn btn-primary" id="quiz-next-btn" hidden>السؤال التالي <%- icon('arrow-left', 'icon icon-sm') %></button>
             </div>
-            <div class="quiz-actions">
-              <button type="button" class="btn btn-primary" id="quiz-next-btn" hidden>
-                <span id="quiz-next-label">السؤال التالي</span>
-                <%- icon('arrow-left', 'icon icon-sm') %>
-              </button>
-            </div>
-          </div>
-
-          <!-- النتيجة -->
-          <div class="quiz-result" id="quiz-result" hidden>
-            <div class="result-icon"><%- icon('trophy') %></div>
-            <h2 id="result-badge">أداء ممتاز!</h2>
-            <p id="result-desc">—</p>
-            <div class="result-stats">
-              <div class="result-stat"><span>النسبة المئوية</span><b id="result-percent">0%</b></div>
-              <div class="result-sep"></div>
-              <div class="result-stat"><span>الدرجة</span><b id="result-fraction" class="is-teal">0/0</b></div>
-            </div>
-            <div class="result-actions">
-              <button type="button" class="btn btn-gold" id="quiz-retry-btn"><%- icon('refresh') %> إعادة الاختبار</button>
-              <a href="/courses" class="btn btn-outline"><%- icon('book') %> راجع الشروحات</a>
-            </div>
-            <p class="result-save-note" id="result-save-note"></p>
           </div>
         </div>
-      </div>
+
+        <!-- شاشة النتيجة -->
+        <div class="quiz-result panel" id="quiz-result" hidden>
+          <div class="result-ring" id="result-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="52" class="rr-bg"></circle>
+              <circle cx="60" cy="60" r="52" class="rr-fg" id="result-ring-fg"></circle>
+            </svg>
+            <div class="result-ring-label"><b id="result-percent">0%</b><small>نتيجتك</small></div>
+          </div>
+          <h2 id="result-title">نتيجتك جاهزة!</h2>
+          <p class="result-badge" id="result-badge"></p>
+          <div class="result-stats">
+            <div><b id="result-score">0</b><small>إجابة صحيحة</small></div>
+            <div><b id="result-total">0</b><small>مجموع الأسئلة</small></div>
+            <div><b id="result-status">—</b><small>النتيجة</small></div>
+          </div>
+          <p class="result-saved" id="result-saved" hidden><%- icon('check-circle', 'icon icon-sm') %> تم حفظ النتيجة في حسابك</p>
+          <div class="result-actions">
+            <a href="/quizzes/<%= quiz.id %>" class="btn btn-primary"><%- icon('refresh') %> إعادة المحاولة</a>
+            <a href="/quizzes" class="btn btn-outline">محاكيات أخرى</a>
+            <% if (!user) { %><a href="/login?next=<%= encodeURIComponent('/quizzes/' + quiz.id) %>" class="btn btn-ghost">سجّل لحفظ نتائجك</a><% } %>
+          </div>
+        </div>
+      <% } %>
     </div>
   </section>
 </main>
 
 <%- include('partials/footer') %>
-<script src="/js/quiz.js" defer></script>
+<% if (questionsCount > 0) { %><script src="/js/quiz.js?v=<%= assetVersion %>" defer></script><% } %>
 </body>
 </html>

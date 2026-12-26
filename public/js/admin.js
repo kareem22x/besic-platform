@@ -1,34 +1,37 @@
 (function () {
   'use strict';
-  var B = window.Besic;
-  var table = document.getElementById('admin-orders-table');
-  if (!B || !table) return;
 
-  table.addEventListener('click', async function (e) {
-    var btn = e.target.closest('[data-order-action]');
-    if (!btn || btn.disabled) return;
+  var sidebar = document.getElementById('admin-sidebar');
+  var overlay = document.querySelector('.admin-overlay');
+  var openBtn = document.querySelector('[data-admin-menu]');
+  if (!sidebar || !openBtn) return;
 
-    var action = btn.dataset.orderAction;
-    var id = btn.dataset.orderId;
-    var approve = action === 'approve';
-    var ok = window.confirm(
-      approve
-        ? 'تأكيد تفعيل الباقة لهذا الطالب لمدة 180 يوماً؟ تأكد من استلام الدفع أولاً.'
-        : 'تأكيد رفض هذا الطلب؟'
-    );
-    if (!ok) return;
+  function setOpen(open) {
+    sidebar.classList.toggle('is-open', open);
+    if (overlay) overlay.classList.toggle('is-open', open);
+    openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.body.style.overflow = open && window.innerWidth <= 900 ? 'hidden' : '';
+  }
 
-    var row = btn.closest('tr');
-    row.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+  openBtn.addEventListener('click', function () {
+    setOpen(!sidebar.classList.contains('is-open'));
+  });
 
-    try {
-      await B.api('/api/admin/orders/' + encodeURIComponent(id), { method: 'POST', body: { action: action } });
-      B.toast(approve ? 'تم تفعيل الباقة بنجاح.' : 'تم رفض الطلب.', 'success');
-      row.remove();
-      setTimeout(function () { window.location.reload(); }, 700);
-    } catch (err) {
-      B.toast(err.message, 'error');
-      row.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
-    }
+  if (overlay) {
+    overlay.addEventListener('click', function () { setOpen(false); });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setOpen(false);
+  });
+
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 900) setOpen(false);
+  });
+
+  /* إغلاق القائمة عند الضغط على رابط داخلها في الجوال */
+  sidebar.addEventListener('click', function (e) {
+    var link = e.target.closest('a.admin-link, a.admin-side-link');
+    if (link && window.innerWidth <= 900) setOpen(false);
   });
 })();

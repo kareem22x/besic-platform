@@ -1,0 +1,56 @@
+<%- include('partials/head') %>
+<body data-page="quizzes" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">محاكيات الاختبار</span>
+      </nav>
+      <span class="eyebrow">محاكيات الاختبار</span>
+      <h1>اختبر نفسك بتجربة قريبة من الاختبار الحقيقي</h1>
+      <p>اختر محاكياً، ابدأ المؤقت، وأجب على الأسئلة. تحصل على نتيجتك مباشرة مع الحل التفصيلي لكل سؤال.</p>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container">
+      <% if (quizzes.length === 0) { %>
+        <div class="empty-state">
+          <span class="empty-ico"><%- icon('zap') %></span>
+          <h3>لا توجد محاكيات اختبار منشورة بعد</h3>
+          <p>سيتم إضافة المحاكيات قريباً. تابعنا!</p>
+        </div>
+      <% } else { %>
+        <div class="quiz-grid">
+          <% quizzes.forEach((q, i) => { %>
+            <div class="quiz-card reveal" data-delay="<%= Math.min(i, 4) %>">
+              <div class="quiz-card-top">
+                <span class="quiz-ico" style="--qc: <%= q.subject_color || '#0E4C5E' %>"><%- icon(q.subject_icon || 'zap') %></span>
+                <span class="chip"><%= q.subject_title || 'شامل' %></span>
+              </div>
+              <h3><%= q.title %></h3>
+              <p><%= q.description || 'محاكي اختبار بمؤقت زمني وحل تفصيلي.' %></p>
+              <div class="quiz-meta">
+                <span><%- icon('clipboard', 'icon icon-sm') %> <%= formatNumber(q.questions_count) %> سؤال</span>
+                <span><%- icon('clock', 'icon icon-sm') %> <%= q.duration_min %> دقيقة</span>
+                <span><%- icon('target', 'icon icon-sm') %> النجاح <%= q.pass_percent %>%</span>
+              </div>
+              <% if (q.best) { %>
+                <div class="quiz-best"><%- icon('trophy', 'icon icon-sm') %> أفضل نتيجة: <b><%= q.best.total ? Math.round((q.best.best / q.best.total) * 100) : 0 %>%</b> (<%= q.best.tries %> محاولة)</div>
+              <% } %>
+              <a href="/quizzes/<%= q.id %>" class="btn btn-primary btn-block">ابدأ المحاكي <%- icon('play', 'icon icon-sm') %></a>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>

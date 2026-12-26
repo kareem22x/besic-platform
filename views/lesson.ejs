@@ -1,124 +1,112 @@
 <%- include('partials/head') %>
-<body data-page="courses" data-auth="<%= user ? '1' : '0' %>">
+<body data-page="subjects" data-auth="<%= user ? '1' : '0' %>">
 <%- include('partials/icons') %>
 <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
 <%- include('partials/header') %>
 
 <main id="main">
-  <div class="container">
-    <div class="lesson-layout">
-      <!-- ================= العمود الرئيسي ================= -->
-      <div>
-        <nav class="breadcrumb" aria-label="مسار التصفح">
-          <a href="/">الرئيسية</a><span class="sep">/</span>
-          <a href="/courses">المسارات</a><span class="sep">/</span>
-          <a href="/courses?subject=<%= lesson.subject %>"><%= lesson.subject_label %></a><span class="sep">/</span>
-          <span class="current"><%= lesson.title %></span>
-        </nav>
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span>
+        <a href="/subjects">المواد</a><span class="sep">/</span>
+        <% if (subject) { %><a href="/subjects/<%= subject.id %>"><%= subject.title %></a><span class="sep">/</span><% } %>
+        <span class="current"><%= lesson.title %></span>
+      </nav>
+      <span class="eyebrow"><%= subject ? subject.title : 'درس' %></span>
+      <h1><%= lesson.title %></h1>
+      <% if (lesson.summary) { %><p><%= lesson.summary %></p><% } %>
+      <div class="subject-head-stats">
+        <% if (durationLabel) { %><span class="pill"><%- icon('clock', 'icon icon-sm') %> <%= durationLabel %></span><% } %>
+        <% if (lesson.is_free) { %><span class="pill"><%- icon('check-circle', 'icon icon-sm') %> متاح مجاناً</span><% } %>
+        <% if (completed) { %><span class="pill pill-success"><%- icon('check-circle', 'icon icon-sm') %> أكملت هذا الدرس</span><% } %>
+      </div>
+    </div>
+  </section>
 
-        <header class="lesson-header">
-          <div class="badges">
-            <span class="badge badge-gold"><%= lesson.subject_label %></span>
-            <span class="badge" style="background:rgba(255,255,255,.14);color:#fff"><%= lesson.tag %></span>
-            <% if (lesson.is_free) { %><span class="badge badge-success">درس مجاني</span><% } %>
-          </div>
-          <h1><%= lesson.title %></h1>
-          <div class="lesson-meta">
-            <span><%- icon('user') %> <%= lesson.teacher %></span>
-            <span><%- icon('book') %> <%= lesson.lessons_count %> درس في المسار</span>
-            <span><%- icon('clock') %> <%= lesson.duration %></span>
-          </div>
-        </header>
-
+  <section class="section-tight">
+    <div class="container lesson-layout">
+      <div class="lesson-main">
         <% if (locked) { %>
-          <!-- حالة القفل: المحتوى لا يُرسل للمتصفح إطلاقاً قبل الاشتراك -->
-          <div class="locked-card">
-            <div class="locked-icon"><%- icon('lock') %></div>
-            <h2>هذا الدرس ضمن الباقة المدفوعة</h2>
-            <p>اشترك في باقة التأسيس أو الباقة الشاملة VIP لفتح هذا الدرس وكل دروس المواد الأربع، مع التجميعات المحلولة والتحديثات المستمرة.</p>
+          <div class="locked-panel">
+            <span class="locked-icon"><%- icon('lock') %></span>
+            <h2>هذا الدرس ضمن الدروس المدفوعة</h2>
+            <p>اشترك في إحدى الباقات للوصول إلى كامل الدروس والمحاكيات والملفات.</p>
             <div class="locked-actions">
-              <a href="/pricing" class="btn btn-gold btn-lg"><%- icon('card') %> استعرض الباقات</a>
-              <a href="/courses" class="btn btn-outline btn-lg"><%- icon('arrow-right') %> الدروس المجانية</a>
+              <a href="/pricing" class="btn btn-primary"><%- icon('card') %> عرض الباقات</a>
+              <a href="/login?next=<%= encodeURIComponent('/lessons/' + lesson.id) %>" class="btn btn-outline">تسجيل الدخول</a>
             </div>
-            <% if (!user) { %>
-              <p class="small muted mt-3">لديك اشتراك سابق؟ <a class="link" href="/login?next=<%= encodeURIComponent('/courses/' + lesson.slug) %>">سجّل الدخول</a> لعرض الدرس.</p>
-            <% } %>
           </div>
         <% } else { %>
-          <div class="lesson-content">
-            <%- include('partials/lesson-content', { blocks: content }) %>
+          <article class="lesson-card">
+            <% if (video && video.type === 'iframe') { %>
+              <div class="video-frame">
+                <iframe src="<%= video.src %>" title="<%= lesson.title %>" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+              </div>
+            <% } else if (video && video.type === 'link') { %>
+              <p class="video-link"><a class="btn btn-outline btn-sm" href="<%= video.src %>" target="_blank" rel="noopener noreferrer"><%- icon('play', 'icon icon-sm') %> مشاهدة فيديو الشرح</a></p>
+            <% } %>
 
-            <% if (lesson.has_truth_table) { %>
-              <div class="content-block">
-                <h3 class="block-title"><%- icon('sliders') %> جرّب جدول قيم الصواب بنفسك</h3>
-                <div id="truth-widget" class="truth-widget" data-truth-widget>
-                  <noscript>
-                    <p class="muted small">فعّل JavaScript لتجربة الجدول التفاعلي، أو راجع الجدول الثابت في الأعلى.</p>
-                  </noscript>
-                </div>
+            <div class="prose-content">
+              <% if (html) { %>
+                <%- html %>
+              <% } else { %>
+                <p class="muted">لم يُضف محتوى نصي لهذا الدرس بعد.</p>
+              <% } %>
+            </div>
+
+            <% if (files.length > 0) { %>
+              <div class="lesson-files">
+                <h3><%- icon('folder') %> ملفات مرفقة بالدرس</h3>
+                <% files.forEach((f) => { %>
+                  <a href="/files/<%= f.id %>/download" class="file-row">
+                    <span class="file-ico"><%- icon('file-text') %></span>
+                    <span class="file-info"><b><%= f.title %></b><small><%= f.file_name || 'ملف' %></small></span>
+                    <span class="btn btn-primary btn-sm"><%- icon('download', 'icon icon-sm') %> تحميل</span>
+                  </a>
+                <% }) %>
               </div>
             <% } %>
-          </div>
 
-          <nav class="lesson-nav" aria-label="التنقل بين الدروس">
-            <% if (prev) { %>
-              <a href="/courses/<%= prev.slug %>"><%- icon('arrow-right') %> <span><%= prev.title %></span></a>
-            <% } else { %><span></span><% } %>
-            <% if (nextLesson) { %>
-              <a href="/courses/<%= nextLesson.slug %>"><span><%= nextLesson.title %></span> <%- icon('arrow-left') %></a>
-            <% } %>
-          </nav>
+            <div class="lesson-foot">
+              <% if (user) { %>
+                <button type="button" class="btn <%= completed ? 'btn-outline' : 'btn-primary' %>" data-progress-btn data-lesson-id="<%= lesson.id %>" data-completed="<%= completed ? '1' : '0' %>">
+                  <%- icon(completed ? 'check-circle' : 'check') %> <span><%= completed ? 'تم إكمال الدرس — إلغاء' : 'تحديد كمكتمل' %></span>
+                </button>
+              <% } else { %>
+                <a href="/login?next=<%= encodeURIComponent('/lessons/' + lesson.id) %>" class="btn btn-primary"><%- icon('check') %> سجّل دخولك لتتبع تقدمك</a>
+              <% } %>
+              <div class="lesson-nav">
+                <% if (prev) { %><a href="/lessons/<%= prev.id %>" class="btn btn-ghost btn-sm"><%- icon('arrow-right', 'icon icon-sm') %> <%= prev.title %></a><% } %>
+                <% if (nextLesson) { %><a href="/lessons/<%= nextLesson.id %>" class="btn btn-ghost btn-sm"><%= nextLesson.title %> <%- icon('arrow-left', 'icon icon-sm') %></a><% } %>
+              </div>
+            </div>
+          </article>
         <% } %>
       </div>
 
-      <!-- ================= الشريط الجانبي ================= -->
       <aside class="lesson-aside">
-        <% if (!locked) { %>
-          <div class="aside-card">
-            <h3><%- icon('target') %> حالة الدرس</h3>
-            <div class="aside-progress-row">
-              <span>تقدمك الكلي</span>
-              <span class="value"><%= progress.done %> / <%= progress.total %> (<%= progress.percent %>%)</span>
-            </div>
-            <div class="progress-track mb-2" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="تقدمك الدراسي">
-              <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
-            </div>
-            <% if (user) { %>
-              <button type="button"
-                class="btn <%= completed ? 'btn-outline' : 'btn-success' %> btn-block"
-                data-complete-lesson="<%= lesson.slug %>"
-                data-completed="<%= completed ? '1' : '0' %>">
-                <%- icon('check-circle') %>
-                <span class="btn-label" data-complete-label><%= completed ? 'تم إكمال الدرس ✓' : 'تم فهم الدرس' %></span>
-              </button>
-              <p class="aside-note">يُحفظ إنجازك تلقائياً في حسابك على قاعدة البيانات.</p>
-            <% } else { %>
-              <a href="/login?next=<%= encodeURIComponent('/courses/' + lesson.slug) %>" class="btn btn-success btn-block"><%- icon('check-circle') %> سجّل الدخول واحفظ إنجازك</a>
-              <p class="aside-note">التقدم يُحفظ في حسابك بعد تسجيل الدخول برقم الجوال السعودي أو تلجرام.</p>
-            <% } %>
-          </div>
-        <% } else { %>
-          <div class="aside-card">
-            <h3><%- icon('lock') %> محتوى مقفل</h3>
-            <p class="aside-note" style="margin-top:0">هذا الدرس من دروس الباقة المدفوعة. فعّل اشتراكك للوصول إلى جميع الدروس والتجميعات.</p>
-            <a href="/pricing" class="btn btn-gold btn-block mt-2"><%- icon('card') %> عرض الباقات</a>
+        <% if (subject) { %>
+          <div class="panel">
+            <h3 class="panel-title"><%- icon('layers') %> المادة</h3>
+            <a href="/subjects/<%= subject.id %>" class="aside-subject" style="--sc-color: <%= subject.color %>">
+              <span class="subject-ico is-sm"><%- icon(subject.icon) %></span>
+              <span><b><%= subject.title %></b><small>عرض كل دروس المادة</small></span>
+            </a>
           </div>
         <% } %>
-
-        <div class="aside-card">
-          <h3><%- icon('zap') %> اختبر نفسك</h3>
-          <div class="aside-links">
-            <a class="aside-link" href="/quiz?subject=<%= lesson.subject %>"><%- icon('zap') %> اختبار سريع في <%= lesson.subject_label %></a>
-            <a class="aside-link" href="/planner"><%- icon('calendar') %> ولّد خطة مذاكرة</a>
-            <a class="aside-link" href="/courses"><%- icon('layers') %> كل المسارات</a>
+        <% if (!locked) { %>
+          <div class="panel">
+            <h3 class="panel-title"><%- icon('zap') %> اختبر نفسك</h3>
+            <p class="muted small">بعد إنهاء الدرس، جرّب محاكي اختبار لمادتك لتثبيت المعلومات.</p>
+            <a href="/quizzes" class="btn btn-outline btn-block btn-sm">الذهاب للمحاكيات</a>
           </div>
-        </div>
+        <% } %>
       </aside>
     </div>
-  </div>
+  </section>
 </main>
 
 <%- include('partials/footer') %>
-<% if (!locked) { %><script src="/js/lesson.js" defer></script><% } %>
 </body>
 </html>

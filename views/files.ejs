@@ -1,0 +1,61 @@
+<%- include('partials/head') %>
+<body data-page="files" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">الملفات والملخصات</span>
+      </nav>
+      <span class="eyebrow">مكتبة الملفات</span>
+      <h1>ملفات وملخصات جاهزة للتحميل</h1>
+      <p>ملفات PDF وملخصات ومراجعات مرتبة حسب المواد — حمّلها وذاكر منها في أي وقت.</p>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container">
+      <% if (subjects.length > 0) { %>
+        <div class="filter-row">
+          <a href="/files" class="chip-filter <%= !subjectId ? 'is-active' : '' %>">الكل</a>
+          <% subjects.forEach((s) => { %>
+            <a href="/files?subject=<%= s.id %>" class="chip-filter <%= subjectId === s.id ? 'is-active' : '' %>"><%= s.title %></a>
+          <% }) %>
+        </div>
+      <% } %>
+
+      <% if (files.length === 0) { %>
+        <div class="empty-state">
+          <span class="empty-ico"><%- icon('folder') %></span>
+          <h3>لا توجد ملفات منشورة حالياً</h3>
+          <p>سيتم إضافة الملفات والملخصات قريباً.</p>
+        </div>
+      <% } else { %>
+        <div class="files-grid">
+          <% files.forEach((f, i) => { %>
+            <div class="file-card reveal" data-delay="<%= Math.min(i, 4) %>">
+              <div class="file-card-head">
+                <span class="file-ico"><%- icon('file-text') %></span>
+                <span class="chip" style="--chip-c: <%= f.subject_color || '#0E4C5E' %>"><%= f.subject_title || 'عام' %></span>
+              </div>
+              <h3><%= f.title %></h3>
+              <p><%= f.description || 'ملف للتحميل والمراجعة.' %></p>
+              <div class="file-meta">
+                <span><%- icon('download', 'icon icon-sm') %> <%= formatNumber(f.downloads) %> تحميل</span>
+                <span><%= f.file_name || 'ملف' %></span>
+              </div>
+              <a href="/files/<%= f.id %>/download" class="btn btn-primary btn-block"><%- icon('download', 'icon icon-sm') %> تحميل الملف</a>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<%- include('../../partials/head') %>
+<body data-page="admin" data-auth="1" class="admin-body">
+<%- include('../../partials/icons') %>
+<div class="admin-shell">
+  <aside class="admin-sidebar" id="admin-sidebar">
+    <a href="/admin" class="admin-brand">
+      <span class="brand-mark"><%- icon('logo') %></span>
+      <span class="brand-text">
+        <span class="brand-name"><%= site.site_name %></span>
+        <span class="brand-tag">لوحة التحكم</span>
+      </span>
+    </a>
+
+    <nav class="admin-nav" aria-label="قائمة لوحة التحكم">
+      <span class="admin-nav-title">الإدارة</span>
+      <a href="/admin" class="admin-link <%= adminPath === '/' ? 'is-active' : '' %>"><%- icon('layout') %> نظرة عامة</a>
+      <a href="/admin/students" class="admin-link <%= adminPath.startsWith('/students') ? 'is-active' : '' %>"><%- icon('users') %> الطلاب</a>
+      <a href="/admin/subjects" class="admin-link <%= adminPath.startsWith('/subjects') ? 'is-active' : '' %>"><%- icon('layers') %> المواد</a>
+      <a href="/admin/lessons" class="admin-link <%= adminPath.startsWith('/lessons') ? 'is-active' : '' %>"><%- icon('book-open') %> الدروس</a>
+      <a href="/admin/quizzes" class="admin-link <%= adminPath.startsWith('/quizzes') ? 'is-active' : '' %>"><%- icon('zap') %> محاكيات الاختبار</a>
+      <a href="/admin/files" class="admin-link <%= adminPath.startsWith('/files') ? 'is-active' : '' %>"><%- icon('folder') %> الملفات</a>
+      <span class="admin-nav-title">التفاعل</span>
+      <a href="/admin/reviews" class="admin-link <%= adminPath.startsWith('/reviews') ? 'is-active' : '' %>"><%- icon('star') %> التقييمات</a>
+      <a href="/admin/orders" class="admin-link <%= adminPath.startsWith('/orders') ? 'is-active' : '' %>"><%- icon('card') %> الطلبات والاشتراكات</a>
+      <a href="/admin/plans" class="admin-link <%= adminPath.startsWith('/plans') ? 'is-active' : '' %>"><%- icon('award') %> الباقات</a>
+      <span class="admin-nav-title">النظام</span>
+      <a href="/admin/settings" class="admin-link <%= adminPath.startsWith('/settings') ? 'is-active' : '' %>"><%- icon('settings') %> إعدادات الموقع</a>
+    </nav>
+
+    <div class="admin-sidebar-foot">
+      <a href="/" target="_blank" rel="noopener" class="admin-side-link"><%- icon('external') %> عرض الموقع</a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="admin-side-link is-danger"><%- icon('logout') %> تسجيل الخروج</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <button type="button" class="icon-btn admin-menu-btn" data-admin-menu aria-label="فتح القائمة"><%- icon('menu') %></button>
+      <div class="admin-topbar-title">
+        <h1><%= adminTitle %></h1>
+      </div>
+      <div class="admin-top-actions">
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي / النهاري">
+          <%- icon('moon', 'icon icon-moon') %>
+          <%- icon('sun', 'icon icon-sun') %>
+        </button>
+        <a href="/profile" class="user-chip" title="الملف الشخصي">
+          <span class="avatar" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
+          <span class="user-chip-name"><%= user.name.split(/\s+/)[0] %></span>
+        </a>
+      </div>
+    </header>
+
+    <main class="admin-content">
+      <% if (okMsg) { %><div class="alert alert-success admin-flash"><%- icon('check-circle') %> <%= okMsg %></div><% } %>
+      <% if (errMsg) { %><div class="alert alert-error admin-flash"><%- icon('alert') %> <%= errMsg %></div><% } %>

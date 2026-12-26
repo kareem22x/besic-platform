@@ -9,22 +9,21 @@ const path = require('node:path');
 // Isolated throwaway database + no network polling for unit tests.
 const TMP_DB = path.join(os.tmpdir(), `besic-unit-${process.pid}.db`);
 process.env.DB_FILE = TMP_DB;
+process.env.DATABASE_URL = '';
 process.env.TELEGRAM_BOT_TOKEN = '123456:TEST-token-for-unit-tests';
 process.env.TELEGRAM_BOT_USERNAME = 'besic_unit_bot';
 process.env.TELEGRAM_POLL = '0';
+process.env.SMS_PROVIDER = 'console';
 
 const { normalizeSaudiPhone, formatPhone, maskPhone } = require('../src/utils/phone');
-const { isValidName, safeNext, safeEqual, sha256 } = require('../src/utils/helpers');
-const { hashOtp } = require('../src/services/auth');
+const { isValidName, safeNext, safeEqual, sha256, cleanName } = require('../src/utils/helpers');
+const { renderContent } = require('../src/utils/markdown');
+const { hashOtp, canAccessLesson } = require('../src/services/auth');
 const telegram = require('../src/services/telegram');
-const { db } = require('../src/db');
+const { getSettings, setSettings } = require('../src/services/settings');
+const db = require('../src/db');
 
-test.after(() => {
-  try {
-    db.close();
-  } catch (_) {
-    /* ignore */
-  }
+test.after(async () => {
   for (const suffix of ['', '-wal', '-shm']) {
     try {
       fs.unlinkSync(TMP_DB + suffix);
@@ -64,6 +63,7 @@ test('name validation accepts Arabic/Latin names and rejects markup', () => {
   assert.equal(isValidName('<script>alert(1)</script>'), false);
   assert.equal(isValidName('12345'), false);
   assert.equal(isValidName(''), false);
+  assert.equal(cleanName('  <b>سالم</b>  ').includes('<'), false);
 });
 
 test('safeNext blocks open redirects', () => {
@@ -80,6 +80,83 @@ test('safeEqual and sha256 behave as expected', () => {
   assert.equal(safeEqual('abc', 'abd'), false);
   assert.equal(safeEqual('abc', 'abcd'), false);
   assert.equal(sha256('x').length, 64);
+});
+
+/* ---------- lesson content renderer ---------- */
+test('markdown renderer escapes HTML and renders supported blocks', () => {
+  const html = renderContent('# عنوان\n\nنص **عريض** و`كود`\n\n- أول\n- ثانٍ\n\n> اقتباس\n\n<script>alert(1)</script>');
+  assert.match(html, /<h2>عنوان<\/h2>/);
+  assert.match(html, /<strong>عريض<\/strong>/);
+  assert.match(html, /<code>كود<\/code>/);
+  assert.match(html, /<ul>\s*<li>أول<\/li>\s*<li>ثانٍ<\/li>\s*<\/ul>/);
+  assert.match(html, /<blockquote>اقتباس<\/blockquote>/);
+  assert.equal(html.includes('<script>'), false);
+  assert.equal(html.includes('&lt;script&gt;'), true);
+  assert.equal(renderContent(''), '');
+  assert.equal(renderContent(null), '');
+});
+
+test('markdown links only allow http(s) and stay safe', () => {
+  const html = renderContent('[موقع](https://example.com) [خبيث](javascript:alert(1))');
+  assert.match(html, /<a href="https:\/\/example.com" target="_blank" rel="noopener noreferrer">موقع<\/a>/);
+  assert.equal(html.includes('href="javascript:'), false);
+});
+
+/* ---------- lesson access rules ---------- */
+test('lesson access: free lessons for everyone, paid ones for paid/admin users', () => {
+  assert.equal(canAccessLesson(null, { is_free: 1 }), true);
+  assert.equal(canAccessLesson(null, { is_free: 0 }), false);
+  assert.equal(canAccessLesson({ isPaid: false, isAdmin: false }, { is_free: 0 }), false);
+  assert.equal(canAccessLesson({ isPaid: true, isAdmin: false }, { is_free: 0 }), true);
+  assert.equal(canAccessLesson({ isPaid: false, isAdmin: true }, { is_free: 0 }), true);
+});
+
+/* ---------- database: schema, defaults, transactions ---------- */
+test('database seeds default settings, plans and subjects', async () => {
+  await db.ready();
+  assert.equal(db.driver, 'sqlite');
+
+  const settings = await getSettings(true);
+  assert.equal(settings.site_name, 'خلك بيسك');
+  assert.ok(settings.hero_title.length > 0);
+
+  const plans = await db.all('SELECT code FROM plans ORDER BY sort_order');
+  assert.deepEqual(plans.map((p) => p.code), ['free', 'foundation', 'vip']);
+
+  const subjects = await db.all('SELECT id FROM subjects');
+  assert.equal(subjects.length, 4);
+});
+
+test('settings can be updated and are cached-invalidated', async () => {
+  await setSettings({ site_tagline: 'شعار تجريبي' });
+  const settings = await getSettings();
+  assert.equal(settings.site_tagline, 'شعار تجريبي');
+  await setSettings({ site_tagline: 'منصة التحصيلي الذكية' });
+});
+
+test('unique constraints are reported via isUniqueViolation', async () => {
+  const now = new Date().toISOString();
+  await db.run('INSERT INTO users (id, name, phone, created_at) VALUES (?, ?, ?, ?)', ['u-test-1', 'طالب', '+966551110001', now]);
+  let err = null;
+  try {
+    await db.run('INSERT INTO users (id, name, phone, created_at) VALUES (?, ?, ?, ?)', ['u-test-2', 'طالب آخر', '+966551110001', now]);
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err);
+  assert.equal(db.isUniqueViolation(err), true);
+});
+
+test('transactions roll back on failure', async () => {
+  await assert.rejects(
+    db.tx(async (t) => {
+      await t.run('INSERT INTO subjects (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)', ['tx-sub', 'مادة مؤقتة', new Date().toISOString(), new Date().toISOString()]);
+      throw new Error('boom');
+    }),
+    /boom/
+  );
+  const row = await db.get('SELECT id FROM subjects WHERE id = ?', ['tx-sub']);
+  assert.equal(row, null);
 });
 
 /* ---------- Telegram bot deep-link flow ---------- */
@@ -102,19 +179,20 @@ test('telegram login is disabled when polling is off (never touches the network)
   assert.equal(res.polled, false);
 });
 
-test('createLoginRequest issues a 48-hex single-use token with a t.me deep link', () => {
-  const req = telegram.createLoginRequest(null);
+test('createLoginRequest issues a 48-hex single-use token with a t.me deep link', async () => {
+  const req = await telegram.createLoginRequest(null);
   assert.match(req.token, /^[a-f0-9]{48}$/);
   assert.equal(req.purpose, 'login');
   assert.equal(req.url, `https://t.me/besic_unit_bot?start=${req.token}`);
   assert.ok(req.expiresIn > 0);
-  const row = telegram.getRequest(req.token);
+  const row = await telegram.getRequest(req.token);
   assert.equal(row.status, 'pending');
   assert.equal(row.user_id, null);
+  assert.equal(await telegram.getRequest('not-a-token'), null);
 });
 
 test('a /start <token> message confirms the login request exactly once', async () => {
-  const req = telegram.createLoginRequest(null);
+  const req = await telegram.createLoginRequest(null);
   const replies = [];
   const reply = async (chatId, text) => replies.push({ chatId, text });
 
@@ -123,7 +201,7 @@ test('a /start <token> message confirms the login request exactly once', async (
   assert.equal(replies.length, 1);
   assert.match(replies[0].text, /تم تسجيل الدخول/);
 
-  const row = telegram.getRequest(req.token);
+  const row = await telegram.getRequest(req.token);
   assert.equal(row.status, 'confirmed');
   assert.equal(row.telegram_id, '987654321');
   assert.equal(row.telegram_username, 'abdullah_test');
@@ -136,10 +214,11 @@ test('a /start <token> message confirms the login request exactly once', async (
 });
 
 test('link requests are tagged as link and reply accordingly', async () => {
-  const info = db.prepare("INSERT INTO users (name) VALUES ('طالب اختبار')").run();
-  const req = telegram.createLoginRequest(Number(info.lastInsertRowid));
+  const now = new Date().toISOString();
+  await db.run('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)', ['u-tg-link', 'طالب اختبار', now]);
+  const req = await telegram.createLoginRequest('u-tg-link');
   assert.equal(req.purpose, 'link');
-  assert.equal(telegram.getRequest(req.token).user_id, Number(info.lastInsertRowid));
+  assert.equal((await telegram.getRequest(req.token)).user_id, 'u-tg-link');
 
   const replies = [];
   const res = await telegram.processUpdate(startUpdate(req.token, { id: 555, username: 'linker' }), async (c, t) => replies.push(t));
@@ -155,12 +234,12 @@ test('unknown tokens stay silent (another instance may own them)', async () => {
 });
 
 test('expired requests are rejected without confirming', async () => {
-  const req = telegram.createLoginRequest(null);
-  db.prepare("UPDATE tg_login_requests SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token = ?").run(req.token);
+  const req = await telegram.createLoginRequest(null);
+  await db.run("UPDATE tg_login_requests SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token = ?", [req.token]);
   const replies = [];
   const res = await telegram.processUpdate(startUpdate(req.token), async (c, t) => replies.push(t));
   assert.equal(res.action, 'expired');
-  assert.equal(telegram.getRequest(req.token).status, 'pending');
+  assert.equal((await telegram.getRequest(req.token)).status, 'pending');
   assert.match(replies[0], /انتهت صلاحية/);
 });
 

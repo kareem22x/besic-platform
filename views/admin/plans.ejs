@@ -1,0 +1,69 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('award') %> الباقات</h2>
+    <span class="muted small">عدّل الأسعار والمزايا المعروضة في صفحة الباقات</span>
+  </div>
+
+  <div class="entity-list">
+    <% plans.forEach((p) => { %>
+      <details class="entity-item" <%= p.is_featured ? 'open' : '' %>>
+        <summary>
+          <span class="stat-ico <%= p.is_featured ? 'is-gold' : '' %>"><%- icon(p.code === 'free' ? 'book' : p.code === 'vip' ? 'award' : 'star') %></span>
+          <span class="entity-main">
+            <b><%= p.name %> <small class="muted" dir="ltr">(<%= p.code %>)</small></b>
+            <small><%= p.price === 0 ? 'مجانية' : formatNumber(p.price) + ' ريال' %> · <%= p.period || '—' %></small>
+          </span>
+          <% if (p.is_featured) { %><span class="badge badge-gold">مميزة</span><% } %>
+          <span class="entity-caret"><%- icon('chevron-down', 'icon icon-sm') %></span>
+        </summary>
+        <div class="entity-body">
+          <form method="post" action="/admin/plans/<%= p.code %>" class="form-grid">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="field">
+              <label>اسم الباقة *</label>
+              <input class="input" name="name" value="<%= p.name %>" maxlength="80" required>
+            </div>
+            <div class="field">
+              <label>السعر (ريال)</label>
+              <input class="input" name="price" type="number" min="0" step="1" value="<%= p.price %>">
+            </div>
+            <div class="field">
+              <label>الفترة</label>
+              <input class="input" name="period" value="<%= p.period %>" maxlength="60" placeholder="ريال / للفصل كامل">
+            </div>
+            <div class="field">
+              <label>نص الزر</label>
+              <input class="input" name="cta" value="<%= p.cta %>" maxlength="60">
+            </div>
+            <div class="field">
+              <label>شارة (اختياري)</label>
+              <input class="input" name="badge" value="<%= p.badge || '' %>" maxlength="40" placeholder="الأكثر طلباً">
+            </div>
+            <div class="field">
+              <label>الترتيب</label>
+              <input class="input" name="sort_order" type="number" value="<%= p.sort_order %>">
+            </div>
+            <div class="field field-wide">
+              <label>الوصف المختصر</label>
+              <input class="input" name="tagline" value="<%= p.tagline %>" maxlength="160">
+            </div>
+            <div class="field field-wide">
+              <label>المزايا (سطر لكل ميزة، ابدأ بـ + للمتضمّن و - لغير المتضمّن)</label>
+              <textarea class="input" name="features" rows="6"><%= p.featuresText %></textarea>
+            </div>
+            <div class="field">
+              <label class="check-row"><input type="checkbox" name="is_featured" value="1" <%= p.is_featured ? 'checked' : '' %>> باقة مميزة (تظهر بلون بارز)</label>
+            </div>
+            <div class="field field-end">
+              <button type="submit" class="btn btn-primary btn-sm"><%- icon('save', 'icon icon-sm') %> حفظ الباقة</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    <% }) %>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

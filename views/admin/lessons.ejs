@@ -1,0 +1,60 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('book-open') %> الدروس <span class="count-pill"><%= lessons.length %></span></h2>
+    <div class="panel-actions">
+      <form method="get" action="/admin/lessons" class="search-form">
+        <select class="input" name="subject" onchange="this.form.submit()">
+          <option value="">كل المواد</option>
+          <% subjects.forEach((s) => { %><option value="<%= s.id %>" <%= subjectId === s.id ? 'selected' : '' %>><%= s.title %></option><% }) %>
+        </select>
+        <input class="input" type="search" name="q" value="<%= q %>" placeholder="ابحث في الدروس...">
+        <button type="submit" class="btn btn-outline btn-sm"><%- icon('search', 'icon icon-sm') %> بحث</button>
+        <% if (q || subjectId) { %><a href="/admin/lessons" class="btn btn-ghost btn-sm">مسح</a><% } %>
+      </form>
+      <a href="/admin/lessons/new" class="btn btn-primary btn-sm"><%- icon('plus', 'icon icon-sm') %> إضافة درس</a>
+    </div>
+  </div>
+
+  <% if (lessons.length === 0) { %>
+    <div class="empty-state is-sm">
+      <span class="empty-ico"><%- icon('book-open') %></span>
+      <h3>لا توجد دروس بعد</h3>
+      <p>ابدأ بإضافة أول درس، واختر له المادة المناسبة.</p>
+      <a href="/admin/lessons/new" class="btn btn-primary"><%- icon('plus', 'icon icon-sm') %> إضافة درس</a>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>الدرس</th><th>المادة</th><th>المدة</th><th>النوع</th><th>الترتيب</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+          <% lessons.forEach((l) => { %>
+            <tr>
+              <td>
+                <b><%= l.title %></b>
+                <% if (l.summary) { %><small class="muted block"><%= l.summary.slice(0, 70) %></small><% } %>
+              </td>
+              <td>
+                <% if (l.subject_title) { %><span class="chip" style="--chip-c: <%= l.subject_color %>"><%= l.subject_title %></span><% } else { %><span class="muted">—</span><% } %>
+              </td>
+              <td class="num"><%= l.duration_min ? l.duration_min + ' د' : '—' %></td>
+              <td><span class="badge <%= l.is_free ? 'badge-success' : 'badge-gold' %>"><%= l.is_free ? 'مجاني' : 'مدفوع' %></span></td>
+              <td class="num"><%= l.sort_order %></td>
+              <td><span class="badge <%= l.is_published ? 'badge-success' : 'badge-muted' %>"><%= l.is_published ? 'منشور' : 'مخفي' %></span></td>
+              <td class="row-actions">
+                <a href="/admin/lessons/<%= l.id %>" class="btn btn-outline btn-xs"><%- icon('edit', 'icon icon-xs') %> تعديل</a>
+                <form method="post" action="/admin/lessons/<%= l.id %>/delete" class="inline-form" data-confirm="حذف الدرس «<%= l.title %>» نهائياً؟">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-ghost btn-xs"><%- icon('trash', 'icon icon-xs') %></button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

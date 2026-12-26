@@ -5,69 +5,60 @@
 <%- include('partials/header') %>
 
 <main id="main">
-  <div class="container" style="padding-top:28px;padding-bottom:64px">
-    <% if (linked) { %>
-      <div class="form-success mb-2" role="status">
-        <%- icon('check-circle') %>
-        <span><%= linked === 'telegram' ? 'تم ربط حساب تلجرام بحسابك بنجاح. يمكنك الآن الدخول بأي من الطريقتين.' : 'تم ربط رقم الجوال بحسابك بنجاح. يمكنك الآن الدخول برمز التحقق أيضاً.' %></span>
-      </div>
-    <% } %>
-
-    <div class="account-head">
-      <div class="account-person">
-        <span class="avatar" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">حسابي</span>
+      </nav>
+      <div class="account-head">
+        <span class="avatar avatar-lg" aria-hidden="true"><%= user.name.trim().charAt(0) %></span>
         <div>
-          <h1>أهلاً <%= user.name.split(/\s+/)[0] %></h1>
-          <p>
-            <% if (user.phone) { %>
-              <span><%- icon('phone', 'icon icon-sm') %> <span dir="ltr"><%= maskedPhone %></span></span>
-            <% } %>
-            <% if (user.telegramId) { %>
-              <span><%- icon('send', 'icon icon-sm') %> <%= user.telegramUsername ? '' : 'حساب تلجرام مربوط' %><% if (user.telegramUsername) { %><bdi dir="ltr">@<%= user.telegramUsername %></bdi><% } %></span>
-            <% } %>
-            <span><%- icon('calendar', 'icon icon-sm') %> عضو منذ <%= formatDate(user.createdAt) %></span>
-          </p>
+          <span class="eyebrow">لوحة الطالب</span>
+          <h1>أهلاً <%= user.name.split(/\s+/)[0] %> 👋</h1>
+          <p>تابع تقدمك، أكمل دروسك، وراجع نتائج محاكيات الاختبار.</p>
+        </div>
+        <div class="account-head-actions">
+          <a href="/profile" class="btn btn-outline btn-sm"><%- icon('user', 'icon icon-sm') %> الملف الشخصي</a>
+          <a href="/subjects" class="btn btn-primary btn-sm"><%- icon('book-open', 'icon icon-sm') %> متابعة التعلم</a>
         </div>
       </div>
-      <div class="account-head-actions">
-        <a href="/profile" class="btn btn-outline" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#fff"><%- icon('user') %> الملف الشخصي</a>
-        <% if (!user.isPaid) { %>
-          <a href="/pricing" class="btn btn-gold"><%- icon('sparkles') %> ترقية الباقة</a>
-        <% } %>
-        <form method="post" action="/logout">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button type="submit" class="btn btn-outline" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#fff">
-            <%- icon('logout') %> تسجيل الخروج
-          </button>
-        </form>
-      </div>
     </div>
+  </section>
 
-    <div class="account-grid">
-      <!-- ================= التقدم الدراسي ================= -->
+  <section class="section-tight">
+    <div class="container account-grid">
+      <% if (linked) { %>
+        <div class="alert alert-success" style="grid-column:1/-1"><%- icon('check-circle') %> تم ربط <%= linked === 'telegram' ? 'حساب تلجرام' : 'رقم الجوال' %> بحسابك بنجاح.</div>
+      <% } %>
+
+      <!-- التقدم -->
       <section class="panel">
         <div class="panel-head">
           <h2><%- icon('chart') %> تقدمك الدراسي</h2>
-          <span class="meta"><%= progress.done %> / <%= progress.total %> دروس</span>
+          <a href="/subjects" class="link small">المواد</a>
         </div>
-        <div class="progress-big">
-          <div class="progress-track" role="progressbar" aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="نسبة الإنجاز">
-            <div class="progress-fill" style="width: <%= progress.percent %>%"></div>
-          </div>
-          <span class="pct"><%= progress.percent %>%</span>
+        <div class="progress-block">
+          <div class="progress-top"><span>الدروس المكتملة</span><b dir="ltr"><%= progress.done %> / <%= progress.total %></b></div>
+          <div class="progress-bar"><span style="width: <%= progress.percent %>%"></span></div>
+          <small class="muted"><%= progress.percent %>% من دروس المنصة</small>
         </div>
-        <ul class="check-list">
-          <% lessons.forEach(function (l) { %>
-            <li class="<%= l.completed ? 'is-done' : 'is-todo' %>">
-              <%- icon(l.completed ? 'check-circle' : (l.locked ? 'lock' : 'circle')) %>
-              <span><%= l.title %></span>
-              <a href="/courses/<%= l.slug %>"><%= l.completed ? 'مراجعة' : (l.locked ? 'ترقية' : 'ابدأ') %></a>
-            </li>
-          <% }) %>
-        </ul>
+        <% if (lessons.length > 0) { %>
+          <ul class="check-list">
+            <% lessons.slice(0, 8).forEach(function (l) { %>
+              <li class="<%= l.completed ? 'is-done' : 'is-todo' %>">
+                <%- icon(l.completed ? 'check-circle' : (l.locked ? 'lock' : 'circle')) %>
+                <span><%= l.title %></span>
+                <a href="/lessons/<%= l.id %>"><%= l.completed ? 'مراجعة' : (l.locked ? 'ترقية' : 'ابدأ') %></a>
+              </li>
+            <% }) %>
+          </ul>
+          <% if (lessons.length > 8) { %><p class="small muted mt-2">و<%= lessons.length - 8 %> درساً آخر — <a class="link" href="/subjects">تصفّح الكل</a></p><% } %>
+        <% } else { %>
+          <p class="small muted">لا توجد دروس منشورة بعد. <a class="link" href="/subjects">تصفّح المواد</a></p>
+        <% } %>
       </section>
 
-      <!-- ================= الباقة ================= -->
+      <!-- الباقة -->
       <section class="panel">
         <div class="panel-head">
           <h2><%- icon('card') %> باقتك الحالية</h2>
@@ -76,47 +67,41 @@
         <div class="plan-current">
           <span class="plan-current-icon"><%- icon(user.isPaid ? 'award' : 'book') %></span>
           <div>
-            <b><%= planInfo[user.effectivePlan] ? planInfo[user.effectivePlan].name : 'الباقة المجانية' %></b>
+            <b><%= planName %></b>
             <% if (user.isPaid) { %>
               <span>فعّالة حتى <%= formatDate(user.planExpiresAt) %></span>
             <% } else { %>
-              <span>4 دروس مجانية + المحاكي + خطة المذاكرة</span>
+              <span>دروس مجانية مختارة + محاكيات متاحة</span>
             <% } %>
           </div>
           <span class="badge <%= user.isPaid ? 'badge-success' : '' %>"><%= user.isPaid ? 'مشترك' : 'مجاني' %></span>
         </div>
-        <% if (user.isPaid) { %>
-          <p class="small muted">لديك وصول كامل لجميع الدروس والتجميعات حتى تاريخ انتهاء الباقة.</p>
-        <% } else { %>
-          <p class="small muted">ارتقِ إلى باقة التأسيس أو VIP لفتح كل الدروس والتجميعات المحلولة وبثوث ليلة الاختبار.</p>
+        <% if (!user.isPaid) { %>
+          <p class="small muted">ارتقِ إلى باقة التأسيس أو VIP لفتح كل الدروس والمحاكيات والملفات.</p>
         <% } %>
-
         <% const pendingOrder = orders.find(function (o) { return o.status === 'pending'; }); %>
         <% if (pendingOrder) { %>
           <div class="pending-note mt-2" style="justify-content:flex-start;text-align:start">
             <%- icon('clock', 'icon icon-sm') %>
-            <span>طلب <b dir="ltr"><%= pendingOrder.ref %></b> (<%= pendingOrder.plan_name %>) قيد المراجعة. <%= paymentNote %></span>
+            <span>طلب <b dir="ltr"><%= pendingOrder.ref %></b> (<%= pendingOrder.plan_name %>) قيد المراجعة.</span>
           </div>
         <% } %>
 
-        <% if (savedPlans.length > 0) { %>
-          <div class="panel-head" style="margin-top:22px;margin-bottom:10px">
-            <h2 style="font-size:0.95rem"><%- icon('calendar') %> آخر خطط المذاكرة</h2>
-            <a href="/planner" class="link small">خطة جديدة</a>
-          </div>
-          <ul class="check-list">
-            <% savedPlans.forEach(function (p) { %>
-              <li class="is-done">
-                <%- icon('calendar') %>
-                <span><%= p.days %> يوم · <%= p.hours %> ساعات يومياً (<%= p.days * p.hours %> ساعة)</span>
-                <span class="small muted" style="margin-inline-start:auto"><%= formatDate(p.created_at) %></span>
-              </li>
-            <% }) %>
-          </ul>
+        <div class="panel-head" style="margin-top:22px;margin-bottom:10px">
+          <h2 style="font-size:0.95rem"><%- icon('star') %> تقييمك للمنصة</h2>
+          <a href="/#reviews" class="link small">صفحة التقييمات</a>
+        </div>
+        <% if (review) { %>
+          <p class="small muted">
+            <%- include('partials/stars', { n: review.stars, size: 'sm' }) %>
+            <%= review.is_approved ? 'تقييمك منشور على الصفحة الرئيسية.' : 'تقييمك قيد المراجعة وسيظهر قريباً.' %>
+          </p>
+        <% } else { %>
+          <p class="small muted">لم تقيّم تجربتك بعد. <a class="link" href="/#reviews">أضف تقييمك الآن</a></p>
         <% } %>
       </section>
 
-      <!-- ================= طرق الدخول ================= -->
+      <!-- طرق الدخول -->
       <section class="panel" id="linked">
         <div class="panel-head">
           <h2><%- icon('shield') %> طرق الدخول المرتبطة</h2>
@@ -180,22 +165,22 @@
         <% } %>
       </section>
 
-      <!-- ================= آخر الاختبارات ================= -->
+      <!-- آخر النتائج -->
       <section class="panel">
         <div class="panel-head">
-          <h2><%- icon('zap') %> آخر نتائج الاختبارات</h2>
-          <a href="/quiz" class="link small">اختبار جديد</a>
+          <h2><%- icon('zap') %> آخر نتائج المحاكيات</h2>
+          <a href="/quizzes" class="link small">محاكي جديد</a>
         </div>
         <% if (attempts.length === 0) { %>
-          <p class="small muted">لم تخض أي اختبار بعد. <a class="link" href="/quiz">ابدأ أول اختبار الآن</a> وستُحفظ نتيجتك هنا تلقائياً.</p>
+          <p class="small muted">لم تخض أي محاكي بعد. <a class="link" href="/quizzes">ابدأ أول محاكي الآن</a> وستُحفظ نتيجتك هنا تلقائياً.</p>
         <% } else { %>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>المادة</th><th>النتيجة</th><th>النسبة</th><th>التاريخ</th></tr></thead>
+              <thead><tr><th>المحاكي</th><th>النتيجة</th><th>النسبة</th><th>التاريخ</th></tr></thead>
               <tbody>
                 <% attempts.forEach(function (a) { %>
                   <tr>
-                    <td><%= a.label %></td>
+                    <td><%= a.quiz_title || 'محاكي' %></td>
                     <td class="num"><%= a.score %> / <%= a.total %></td>
                     <td><span class="badge <%= a.percent >= 80 ? 'badge-success' : a.percent >= 50 ? 'badge-gold' : 'badge-danger' %>"><%= a.percent %>%</span></td>
                     <td><%= formatDateTime(a.finished_at) %></td>
@@ -207,14 +192,14 @@
         <% } %>
       </section>
 
-      <!-- ================= طلبات الاشتراك ================= -->
+      <!-- الطلبات -->
       <section class="panel" style="grid-column: 1 / -1">
         <div class="panel-head">
           <h2><%- icon('card') %> طلبات الاشتراك</h2>
           <a href="/pricing" class="link small">باقة جديدة</a>
         </div>
         <% if (orders.length === 0) { %>
-          <p class="small muted">لا توجد طلبات اشتراك بعد. <a class="link" href="/pricing">استعرض الباقات</a> واختر ما يناسبك.</p>
+          <p class="small muted">لا توجد طلبات اشتراك بعد. <a class="link" href="/pricing">تصفّح الباقات</a></p>
         <% } else { %>
           <div class="table-wrap">
             <table class="table">
@@ -222,15 +207,15 @@
               <tbody>
                 <% orders.forEach(function (o) { %>
                   <tr>
-                    <td class="num" dir="ltr"><%= o.ref %></td>
-                    <td><%= o.plan_name %></td>
-                    <td><%= o.amount %> ريال</td>
+                    <td><bdi dir="ltr"><%= o.ref %></bdi></td>
+                    <td><%= o.plan_name || o.plan_code %></td>
+                    <td class="num"><%= formatNumber(o.amount) %> ريال</td>
                     <td>
-                      <span class="status-pill is-<%= o.status %>">
-                        <%= o.status === 'pending' ? 'قيد المراجعة' : o.status === 'approved' ? 'مُفعّل' : 'مرفوض' %>
+                      <span class="badge <%= o.status === 'approved' ? 'badge-success' : o.status === 'pending' ? 'badge-gold' : 'badge-danger' %>">
+                        <%= o.status === 'approved' ? 'مفعّل' : o.status === 'pending' ? 'قيد المراجعة' : 'مرفوض' %>
                       </span>
                     </td>
-                    <td><%= formatDate(o.created_at) %></td>
+                    <td><%= formatDateTime(o.created_at) %></td>
                   </tr>
                 <% }) %>
               </tbody>
@@ -239,10 +224,10 @@
         <% } %>
       </section>
     </div>
-  </div>
+  </section>
 </main>
 
 <%- include('partials/footer') %>
-<script src="/js/auth.js" defer></script>
+<script src="/js/auth.js?v=<%= assetVersion %>" defer></script>
 </body>
 </html>

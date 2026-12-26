@@ -1,0 +1,110 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('upload') %> رفع ملف جديد</h2>
+    <span class="muted small">الحد الأقصى 4MB — PDF، صور، Word، PowerPoint، Excel، ZIP</span>
+  </div>
+  <form method="post" action="/admin/files" enctype="multipart/form-data" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="fl-title">عنوان الملف *</label>
+      <input class="input" id="fl-title" name="title" maxlength="160" required placeholder="مثال: ملخص الرياضيات — الفصل الأول">
+    </div>
+    <div class="field">
+      <label for="fl-file">الملف *</label>
+      <input class="input input-file" id="fl-file" name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.mp4">
+    </div>
+    <div class="field">
+      <label for="fl-subject">المادة</label>
+      <select class="input" id="fl-subject" name="subject_id">
+        <option value="">بدون مادة</option>
+        <% subjects.forEach((s) => { %><option value="<%= s.id %>"><%= s.title %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="fl-lesson">مرتبط بدرس (اختياري)</label>
+      <select class="input" id="fl-lesson" name="lesson_id">
+        <option value="">غير مرتبط</option>
+        <% lessons.forEach((l) => { %><option value="<%= l.id %>"><%= l.title %></option><% }) %>
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="fl-desc">الوصف</label>
+      <input class="input" id="fl-desc" name="description" maxlength="500" placeholder="وصف مختصر للملف">
+    </div>
+    <div class="field">
+      <label class="check-row"><input type="checkbox" name="is_published" value="1" checked> منشور</label>
+    </div>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('upload', 'icon icon-sm') %> رفع الملف</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('folder') %> الملفات <span class="count-pill"><%= files.length %></span></h2>
+  </div>
+  <% if (files.length === 0) { %>
+    <p class="muted small">لا توجد ملفات بعد. ارفع أول ملف من النموذج أعلاه.</p>
+  <% } else { %>
+    <div class="entity-list">
+      <% files.forEach((f) => { %>
+        <details class="entity-item">
+          <summary>
+            <span class="file-ico is-sm"><%- icon('file-text') %></span>
+            <span class="entity-main">
+              <b><%= f.title %></b>
+              <small><%= f.subject_title || 'عام' %> · <%= f.file_name || 'ملف' %> · <%= sizeLabel(f.size_bytes) %> · <%= formatNumber(f.downloads) %> تحميل</small>
+            </span>
+            <span class="badge <%= f.is_published ? 'badge-success' : 'badge-muted' %>"><%= f.is_published ? 'منشور' : 'مخفي' %></span>
+            <span class="entity-caret"><%- icon('chevron-down', 'icon icon-sm') %></span>
+          </summary>
+          <div class="entity-body">
+            <form method="post" action="/admin/files/<%= f.id %>" class="form-grid">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="field field-wide">
+                <label>العنوان *</label>
+                <input class="input" name="title" value="<%= f.title %>" maxlength="160" required>
+              </div>
+              <div class="field">
+                <label>المادة</label>
+                <select class="input" name="subject_id">
+                  <option value="">بدون مادة</option>
+                  <% subjects.forEach((s) => { %><option value="<%= s.id %>" <%= f.subject_id === s.id ? 'selected' : '' %>><%= s.title %></option><% }) %>
+                </select>
+              </div>
+              <div class="field">
+                <label>مرتبط بدرس</label>
+                <select class="input" name="lesson_id">
+                  <option value="">غير مرتبط</option>
+                  <% lessons.forEach((l) => { %><option value="<%= l.id %>" <%= f.lesson_id === l.id ? 'selected' : '' %>><%= l.title %></option><% }) %>
+                </select>
+              </div>
+              <div class="field field-wide">
+                <label>الوصف</label>
+                <input class="input" name="description" value="<%= f.description %>" maxlength="500">
+              </div>
+              <div class="field">
+                <label class="check-row"><input type="checkbox" name="is_published" value="1" <%= f.is_published ? 'checked' : '' %>> منشور</label>
+              </div>
+              <div class="field field-end">
+                <button type="submit" class="btn btn-primary btn-sm"><%- icon('save', 'icon icon-sm') %> حفظ</button>
+              </div>
+            </form>
+            <div class="entity-links">
+              <a href="/files/<%= f.id %>/download" class="btn btn-outline btn-xs" target="_blank" rel="noopener"><%- icon('download', 'icon icon-xs') %> تحميل / معاينة</a>
+              <form method="post" action="/admin/files/<%= f.id %>/delete" data-confirm="حذف الملف «<%= f.title %>» نهائياً؟" class="entity-delete">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger btn-xs"><%- icon('trash', 'icon icon-xs') %> حذف الملف</button>
+              </form>
+            </div>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

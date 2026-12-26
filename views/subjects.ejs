@@ -1,0 +1,48 @@
+<%- include('partials/head') %>
+<body data-page="subjects" data-auth="<%= user ? '1' : '0' %>">
+<%- include('partials/icons') %>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<%- include('partials/header') %>
+
+<main id="main">
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a><span class="sep">/</span><span class="current">المواد الدراسية</span>
+      </nav>
+      <span class="eyebrow">المواد الدراسية</span>
+      <h1>اختر مادتك وابدأ رحلة التفوق</h1>
+      <p>كل مادة تحتوي على دروس مرتبة ومحاكيات اختبار وملفات مساندة — تصفّحها وابدأ من حيث يناسبك.</p>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container">
+      <% if (subjects.length === 0) { %>
+        <div class="empty-state">
+          <span class="empty-ico"><%- icon('layers') %></span>
+          <h3>لا توجد مواد منشورة بعد</h3>
+          <p>سيتم إضافة المواد والدروس قريباً. تابعنا!</p>
+        </div>
+      <% } else { %>
+        <div class="subjects-grid">
+          <% subjects.forEach((s, i) => { %>
+            <a href="/subjects/<%= s.id %>" class="subject-card reveal" data-delay="<%= Math.min(i, 4) %>" style="--sc-color: <%= s.color %>">
+              <span class="subject-ico"><%- icon(s.icon) %></span>
+              <h3><%= s.title %></h3>
+              <p><%= s.description %></p>
+              <span class="subject-meta">
+                <span><%- icon('book-open', 'icon icon-sm') %> <%= formatNumber(s.lessons_count) %> درس</span>
+                <span class="subject-go"><%- icon('arrow-left', 'icon icon-sm') %></span>
+              </span>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+</body>
+</html>
