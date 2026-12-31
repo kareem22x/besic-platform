@@ -63,8 +63,13 @@ function dateToIsoEnd(value) {
   const d = new Date(`${s}T23:59:59`);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
+function localDateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 function isoToDateInput(iso) {
-  return iso ? String(iso).slice(0, 10) : '';
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : localDateKey(d);
 }
 function sizeLabel(bytes) {
   const n = Number(bytes || 0);
@@ -114,15 +119,23 @@ router.get('/', ah(async (req, res) => {
     'SELECT * FROM quiz_attempts WHERE finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 6'
   );
 
-  // Last 7 days registrations (portable: group ISO date prefix in JS)
-  const since = new Date(Date.now() - 6 * 24 * 3600 * 1000);
+  // Last 7 days registrations (portable: group local date in JS so buckets match the labels)
+  const since = new Date();
   since.setHours(0, 0, 0, 0);
+  since.setDate(since.getDate() - 6);
   const rows = await db.all('SELECT created_at FROM users WHERE created_at >= ?', [since.toISOString()]);
   const days = [];
   for (let i = 0; i < 7; i++) {
-    const d = new Date(since.getTime() + i * 24 * 3600 * 1000);
-    const key = d.toISOString().slice(0, 10);
-    days.push({ key, label: `${d.getDate()}/${d.getMonth() + 1}`, count: rows.filter((r) => String(r.created_at).slice(0, 10) === key).length });
+    const d = new Date(since.getFullYear(), since.getMonth(), since.getDate() + i);
+    const key = localDateKey(d);
+    days.push({
+      key,
+      label: `${d.getDate()}/${d.getMonth() + 1}`,
+      count: rows.filter((r) => {
+        const c = new Date(r.created_at);
+        return !Number.isNaN(c.getTime()) && localDateKey(c) === key;
+      }).length,
+    });
   }
   const maxDay = Math.max(1, ...days.map((d) => d.count));
 

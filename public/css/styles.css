@@ -1015,9 +1015,18 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .sp-star input { position: absolute; opacity: 0; pointer-events: none; }
 .sp-star span { display: inline-flex; color: var(--line-2); transition: color 0.15s, transform 0.15s; }
 .sp-star .icon { width: 30px; height: 30px; }
-.sp-star:hover span, .sp-star:hover ~ .sp-star span,
+.sp-star:hover span, .sp-star:hover ~ .sp-star span { color: var(--gold); }
 .sp-star input:checked ~ span { color: var(--gold); }
-.sp-star input:checked ~ span { color: var(--gold); }
+/* Checked state: fill every star whose value is <= the chosen one (DOM order is 5..1). */
+.star-picker:has(.sp-star:nth-child(1) input:checked) .sp-star:nth-child(n+1) span,
+.star-picker:has(.sp-star:nth-child(2) input:checked) .sp-star:nth-child(n+2) span,
+.star-picker:has(.sp-star:nth-child(3) input:checked) .sp-star:nth-child(n+3) span,
+.star-picker:has(.sp-star:nth-child(4) input:checked) .sp-star:nth-child(n+4) span,
+.star-picker:has(.sp-star:nth-child(5) input:checked) .sp-star:nth-child(n+5) span { color: var(--gold); }
+/* While hovering, preview the hovered value instead of the checked one. */
+.star-picker.star-picker:hover .sp-star span { color: var(--line-2); }
+.star-picker.star-picker:hover .sp-star:hover span,
+.star-picker.star-picker:hover .sp-star:hover ~ .sp-star span { color: var(--gold); }
 .sp-star:hover span { transform: scale(1.15); }
 .sp-star input:focus-visible + span { outline: 3px solid rgba(18, 121, 143, 0.4); border-radius: 6px; }
 .rf-hint { color: var(--muted); font-size: 0.76rem; text-align: center; }
