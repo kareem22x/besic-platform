@@ -14,16 +14,19 @@
     <nav class="admin-nav" aria-label="قائمة لوحة التحكم">
       <span class="admin-nav-title">الإدارة</span>
       <a href="/admin" class="admin-link <%= adminPath === '/' ? 'is-active' : '' %>"><%- icon('layout') %> نظرة عامة</a>
+      <a href="/admin/analytics" class="admin-link <%= adminPath.startsWith('/analytics') ? 'is-active' : '' %>"><%- icon('chart') %> التحليلات والتقارير</a>
       <a href="/admin/students" class="admin-link <%= adminPath.startsWith('/students') ? 'is-active' : '' %>"><%- icon('users') %> الطلاب</a>
       <a href="/admin/subjects" class="admin-link <%= adminPath.startsWith('/subjects') ? 'is-active' : '' %>"><%- icon('layers') %> المواد</a>
       <a href="/admin/lessons" class="admin-link <%= adminPath.startsWith('/lessons') ? 'is-active' : '' %>"><%- icon('book-open') %> الدروس</a>
       <a href="/admin/quizzes" class="admin-link <%= adminPath.startsWith('/quizzes') ? 'is-active' : '' %>"><%- icon('zap') %> محاكيات الاختبار</a>
       <a href="/admin/files" class="admin-link <%= adminPath.startsWith('/files') ? 'is-active' : '' %>"><%- icon('folder') %> الملفات</a>
       <span class="admin-nav-title">التفاعل</span>
+      <a href="/admin/announcements" class="admin-link <%= adminPath.startsWith('/announcements') ? 'is-active' : '' %>"><%- icon('message') %> الإعلانات</a>
       <a href="/admin/reviews" class="admin-link <%= adminPath.startsWith('/reviews') ? 'is-active' : '' %>"><%- icon('star') %> التقييمات</a>
       <a href="/admin/orders" class="admin-link <%= adminPath.startsWith('/orders') ? 'is-active' : '' %>"><%- icon('card') %> الطلبات والاشتراكات</a>
       <a href="/admin/plans" class="admin-link <%= adminPath.startsWith('/plans') ? 'is-active' : '' %>"><%- icon('award') %> الباقات</a>
       <span class="admin-nav-title">النظام</span>
+      <a href="/admin/activity" class="admin-link <%= adminPath.startsWith('/activity') ? 'is-active' : '' %>"><%- icon('clock') %> سجل النشاط</a>
       <a href="/admin/settings" class="admin-link <%= adminPath.startsWith('/settings') ? 'is-active' : '' %>"><%- icon('settings') %> إعدادات الموقع</a>
     </nav>
 

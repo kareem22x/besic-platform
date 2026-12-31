@@ -1,0 +1,166 @@
+<%- include('partials/top') %>
+
+<section class="admin-cards is-6">
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('users') %></span>
+    <div><b><%= formatNumber(totals.users) %></b><span>إجمالي الطلاب</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico is-mint"><%- icon('award') %></span>
+    <div><b><%= formatNumber(totals.paidUsers) %></b><span>مشتركون فعّالون</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('book-open') %></span>
+    <div><b><%= formatNumber(totals.lessonsCount) %></b><span>دروس منشورة</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('zap') %></span>
+    <div><b><%= formatNumber(totals.attemptsCount) %></b><span>محاولات محاكيات</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico"><%- icon('folder') %></span>
+    <div><b><%= formatNumber(totals.filesCount) %></b><span>ملفات منشورة</span></div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-ico is-gold"><%- icon('card') %></span>
+    <div><b><%= formatNumber(revenue) %> <small>ريال</small></b><span>إيرادات معتمدة</span></div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('chart') %> تسجيلات آخر 30 يوماً</h2>
+    <span class="count-pill"><%= monthTotal %> طالب</span>
+  </div>
+  <div class="bars-chart bars-30" role="img" aria-label="مخطط التسجيلات اليومية لآخر 30 يوماً">
+    <% days.forEach((d, i) => { %>
+      <div class="bar-col" title="<%= d.label %>: <%= d.count %>">
+        <span class="bar-val"><%= d.count || '' %></span>
+        <span class="bar-fill" style="height: <%= Math.round((d.count / maxDay) * 100) %>%"></span>
+        <span class="bar-label"><%= (i % 5 === 0 || i === days.length - 1) ? d.label : '' %></span>
+      </div>
+    <% }) %>
+  </div>
+</section>
+
+<div class="admin-grid-2">
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('zap') %> أداء محاكيات الاختبار</h2>
+    </div>
+    <% if (quizStats.length === 0) { %>
+      <p class="muted small">لا توجد محاكيات بعد. أضف محاكياً من قسم «محاكيات الاختبار» لتظهر إحصاءاته هنا.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>المحاكي</th><th>المحاولات</th><th>الطلاب</th><th>المتوسط</th><th>نسبة النجاح</th></tr></thead>
+          <tbody>
+            <% quizStats.forEach((q) => { %>
+              <tr>
+                <td>
+                  <a class="link" href="/admin/quizzes/<%= q.id %>"><%= q.title %></a>
+                  <% if (!q.is_published) { %><span class="badge">مخفي</span><% } %>
+                </td>
+                <td class="num"><%= q.attempts %></td>
+                <td class="num"><%= q.students %></td>
+                <td class="num"><%= q.attempts ? q.avg + '%' : '—' %></td>
+                <td class="num">
+                  <% if (q.attempts) { %>
+                    <span class="badge <%= q.passRate >= 70 ? 'badge-success' : q.passRate >= 40 ? 'badge-gold' : 'badge-danger' %>"><%= q.passRate %>%</span>
+                  <% } else { %>—<% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small mt-2">نسبة النجاح تُحسب بمقارنة النتيجة بدرجة النجاح المحددة لكل محاكي.</p>
+    <% } %>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('layers') %> تقدم الطلاب في المواد</h2>
+    </div>
+    <% if (subjectStats.length === 0) { %>
+      <p class="muted small">لا توجد مواد بعد.</p>
+    <% } else { %>
+      <div class="subj-prog">
+        <% subjectStats.forEach((s) => { %>
+          <div class="sp-row is-static">
+            <span class="sp-head">
+              <span class="sp-title"><span class="subject-ico is-sm" style="background: <%= s.color || '#0E4C5E' %>"><%- icon(s.icon || 'book-open') %></span> <%= s.title %></span>
+              <span class="sp-count"><%= s.completions %> إكمال · <%= s.percent %>%</span>
+            </span>
+            <span class="sp-bar"><span style="width: <%= s.percent %>%; background: <%= s.color || '#0E4C5E' %>"></span></span>
+            <span class="sp-meta"><%= s.lessons_count %> دروس · <%= s.quizzes_count %> محاكي · <%= s.files_count %> ملف</span>
+          </div>
+        <% }) %>
+      </div>
+      <p class="muted small mt-2">نسبة الإكمال = مرات إكمال الدروس ÷ (الدروس المنشورة × عدد الطلاب).</p>
+    <% } %>
+  </section>
+</div>
+
+<div class="admin-grid-2">
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('award') %> أفضل الطلاب</h2>
+    </div>
+    <% if (topStudents.length === 0) { %>
+      <p class="muted small">لا توجد نتائج محاكيات بعد.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>#</th><th>الطالب</th><th>المحاولات</th><th>المتوسط</th><th>الأفضل</th></tr></thead>
+          <tbody>
+            <% topStudents.forEach((s, i) => { %>
+              <tr>
+                <td class="num"><%= i + 1 %></td>
+                <td><a class="link" href="/admin/students/<%= s.id %>"><%= s.name %></a></td>
+                <td class="num"><%= s.attempts %></td>
+                <td class="num"><span class="badge <%= s.avg >= 80 ? 'badge-success' : s.avg >= 50 ? 'badge-gold' : 'badge-danger' %>"><%= s.avg %>%</span></td>
+                <td class="num"><%= s.best %>%</td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2><%- icon('card') %> ملخص الطلبات والاشتراكات</h2>
+      <a href="/admin/orders" class="link small">إدارة الطلبات</a>
+    </div>
+    <div class="order-summary">
+      <div class="os-row">
+        <span class="badge badge-gold">قيد المراجعة</span>
+        <b><%= orderMap.pending.c %> طلب</b>
+        <span class="muted small"><%= formatNumber(orderMap.pending.total) %> ريال</span>
+      </div>
+      <div class="os-row">
+        <span class="badge badge-success">معتمدة</span>
+        <b><%= orderMap.approved.c %> طلب</b>
+        <span class="muted small"><%= formatNumber(orderMap.approved.total) %> ريال</span>
+      </div>
+      <div class="os-row">
+        <span class="badge badge-danger">مرفوضة</span>
+        <b><%= orderMap.rejected.c %> طلب</b>
+        <span class="muted small"><%= formatNumber(orderMap.rejected.total) %> ريال</span>
+      </div>
+    </div>
+    <div class="panel-head" style="margin-top:18px;margin-bottom:8px">
+      <h2 style="font-size:0.95rem"><%- icon('grid') %> محتوى المنصة</h2>
+    </div>
+    <div class="mini-stats">
+      <div><b><%= totals.subjectsCount %></b><span>مواد</span></div>
+      <div><b><%= totals.quizzesCount %></b><span>محاكيات منشورة</span></div>
+      <div><b><%= totals.filesCount %></b><span>ملفات</span></div>
+      <div><b><%= totals.lessonsCount %></b><span>دروس</span></div>
+    </div>
+  </section>
+</div>
+
+<%- include('partials/bottom') %>

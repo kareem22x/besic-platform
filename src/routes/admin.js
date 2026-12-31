@@ -8,6 +8,7 @@ const db = require('../db');
 const { requireAdminPage, verifyFormCsrf, noStore } = require('../middleware/security');
 const { setSettings } = require('../services/settings');
 const { uploadBuffer, removeObject } = require('../services/storage');
+const { logRedirects } = require('../services/activity');
 const { normalizeSaudiPhone } = require('../utils/phone');
 const { isValidName, cleanName, ah } = require('../utils/helpers');
 
@@ -79,6 +80,7 @@ function sizeLabel(bytes) {
 }
 
 router.use(noStore, requireAdminPage);
+router.use(logRedirects());
 
 router.use((req, res, next) => {
   res.locals.okMsg = OK_MESSAGES[req.query.ok] || '';
@@ -216,6 +218,44 @@ router.post('/students/create', verifyFormCsrf, ah(async (req, res) => {
     throw err;
   }
   return res.redirect('/admin/students?ok=created');
+}));
+
+/* تصدير قائمة الطلاب CSV (يفتح في Excel بالعربية) */
+router.get('/students/export', ah(async (req, res) => {
+  const rows = await db.all(
+    `SELECT u.*, (SELECT COUNT(*) FROM quiz_attempts a WHERE a.user_id = u.id AND a.finished_at IS NOT NULL) AS attempts_count
+     FROM users u ORDER BY u.created_at DESC`
+  );
+  const plans = await db.all('SELECT code, name FROM plans');
+  const planNames = Object.fromEntries(plans.map((p) => [p.code, p.name]));
+  const esc = (v) => {
+    const s = v == null ? '' : String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const header = ['الاسم', 'الجوال', 'الباقة', 'انتهاء الباقة', 'الدور', 'محظور', 'عدد المحاكيات', 'تاريخ التسجيل', 'آخر دخول', 'معرّف تلجرام', 'اسم المستخدم تلجرام'];
+  const lines = [header.map(esc).join(',')];
+  for (const r of rows) {
+    lines.push(
+      [
+        r.name,
+        r.phone || '',
+        planNames[r.plan_code] || r.plan_code || '',
+        r.plan_expires_at || '',
+        r.role === 'admin' ? 'مشرف' : 'طالب',
+        r.is_blocked ? 'نعم' : 'لا',
+        r.attempts_count || 0,
+        r.created_at || '',
+        r.last_login_at || '',
+        r.telegram_id || '',
+        r.telegram_username ? `@${r.telegram_username}` : '',
+      ]
+        .map(esc)
+        .join(',')
+    );
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="besic-students.csv"');
+  res.send('\uFEFF' + lines.join('\r\n'));
 }));
 
 router.get('/students/:id', ah(async (req, res, next) => {
@@ -836,6 +876,202 @@ router.post('/plans/:code', verifyFormCsrf, ah(async (req, res) => {
     ]
   );
   return res.redirect('/admin/plans?ok=saved');
+}));
+
+/* ------------------------------------------------------------------ */
+/*  Analytics — تقارير وتحليلات المنصة                                  */
+/* ------------------------------------------------------------------ */
+router.get('/analytics', ah(async (req, res) => {
+  const count = async (sql, params = []) => Number((await db.get(sql, params)).c || 0);
+  const [users, paidUsers, lessonsCount, filesCount, quizzesCount, subjectsCount, attemptsCount, pendingOrders, approvedOrders] = await Promise.all([
+    count('SELECT COUNT(*) AS c FROM users'),
+    count("SELECT COUNT(*) AS c FROM users WHERE plan_code != 'free' AND (plan_expires_at IS NULL OR plan_expires_at > ?)", [new Date().toISOString()]),
+    count('SELECT COUNT(*) AS c FROM lessons WHERE is_published = 1'),
+    count('SELECT COUNT(*) AS c FROM files WHERE is_published = 1'),
+    count('SELECT COUNT(*) AS c FROM quizzes WHERE is_published = 1'),
+    count('SELECT COUNT(*) AS c FROM subjects'),
+    count('SELECT COUNT(*) AS c FROM quiz_attempts WHERE finished_at IS NOT NULL'),
+    count("SELECT COUNT(*) AS c FROM orders WHERE status = 'pending'"),
+    count("SELECT COUNT(*) AS c FROM orders WHERE status = 'approved'"),
+  ]);
+
+  // تسجيلات آخر 30 يوماً (مفاتيح محلية)
+  const since = new Date();
+  since.setHours(0, 0, 0, 0);
+  since.setDate(since.getDate() - 29);
+  const regRows = await db.all('SELECT created_at FROM users WHERE created_at >= ?', [since.toISOString()]);
+  const days = [];
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(since.getFullYear(), since.getMonth(), since.getDate() + i);
+    const key = localDateKey(d);
+    const c = regRows.filter((r) => {
+      const dt = new Date(r.created_at);
+      return !Number.isNaN(dt.getTime()) && localDateKey(dt) === key;
+    }).length;
+    days.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, count: c });
+  }
+  const maxDay = Math.max(1, ...days.map((d) => d.count));
+  const monthTotal = days.reduce((s, d) => s + d.count, 0);
+
+  // أداء المحاكيات: عدد المحاولات، المتوسط، نسبة النجاح
+  const quizRows = await db.all('SELECT id, title, pass_percent, is_published FROM quizzes ORDER BY created_at DESC');
+  const attemptsAll = await db.all('SELECT quiz_id, quiz_title, score, total, user_id FROM quiz_attempts WHERE finished_at IS NOT NULL');
+  const byQuiz = new Map();
+  for (const a of attemptsAll) {
+    const key = a.quiz_id || 'deleted';
+    if (!byQuiz.has(key)) byQuiz.set(key, { attempts: 0, sum: 0, passed: 0, students: new Set(), title: a.quiz_title || 'محاكي محذوف' });
+    const g = byQuiz.get(key);
+    const pct = a.total ? (a.score / a.total) * 100 : 0;
+    g.attempts += 1;
+    g.sum += pct;
+    g.students.add(a.user_id);
+    const pass = Number((quizRows.find((q) => q.id === a.quiz_id) || {}).pass_percent || 60);
+    if (pct >= pass) g.passed += 1;
+  }
+  const quizStats = quizRows
+    .map((q) => {
+      const g = byQuiz.get(q.id) || { attempts: 0, sum: 0, passed: 0, students: new Set() };
+      return {
+        id: q.id,
+        title: q.title,
+        is_published: q.is_published,
+        pass_percent: q.pass_percent,
+        attempts: g.attempts,
+        students: g.students.size,
+        avg: g.attempts ? Math.round(g.sum / g.attempts) : 0,
+        passRate: g.attempts ? Math.round((g.passed / g.attempts) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.attempts - a.attempts);
+
+  // تقدم المواد: دروس منشورة، مرات الإكمال، نسبة الإكمال
+  const subjectRows = await db.all(
+    `SELECT s.id, s.title, s.icon, s.color,
+       (SELECT COUNT(*) FROM lessons l WHERE l.subject_id = s.id AND l.is_published = 1) AS lessons_count,
+       (SELECT COUNT(*) FROM quizzes q WHERE q.subject_id = s.id AND q.is_published = 1) AS quizzes_count,
+       (SELECT COUNT(*) FROM files f WHERE f.subject_id = s.id AND f.is_published = 1) AS files_count
+     FROM subjects s ORDER BY s.sort_order, s.created_at`
+  );
+  const progRows = await db.all(
+    'SELECT l.subject_id AS subject_id, COUNT(*) AS c FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id WHERE l.is_published = 1 GROUP BY l.subject_id'
+  );
+  const progMap = new Map(progRows.map((r) => [r.subject_id, Number(r.c || 0)]));
+  const subjectStats = subjectRows.map((s) => {
+    const completions = progMap.get(s.id) || 0;
+    const possible = Number(s.lessons_count || 0) * Math.max(1, users);
+    return {
+      ...s,
+      completions,
+      percent: possible ? Math.min(100, Math.round((completions / possible) * 100)) : 0,
+    };
+  });
+
+  // أفضل الطلاب
+  const topRaw = await db.all(
+    `SELECT u.id, u.name, COUNT(*) AS attempts, AVG(a.score * 1.0 / a.total) AS avg_ratio, MAX(a.score * 1.0 / a.total) AS best_ratio
+     FROM quiz_attempts a JOIN users u ON u.id = a.user_id
+     WHERE a.finished_at IS NOT NULL AND a.total > 0
+     GROUP BY u.id, u.name ORDER BY avg_ratio DESC LIMIT 8`
+  );
+  const topStudents = topRaw.map((r) => ({
+    id: r.id,
+    name: r.name,
+    attempts: Number(r.attempts || 0),
+    avg: Math.round(Number(r.avg_ratio || 0) * 100),
+    best: Math.round(Number(r.best_ratio || 0) * 100),
+  }));
+
+  // الطلبات والاشتراكات
+  const orderStats = await db.all('SELECT status, COUNT(*) AS c, SUM(amount) AS total FROM orders GROUP BY status');
+  const orderMap = { pending: { c: 0, total: 0 }, approved: { c: 0, total: 0 }, rejected: { c: 0, total: 0 } };
+  for (const o of orderStats) orderMap[o.status] = { c: Number(o.c || 0), total: Number(o.total || 0) };
+  const revenue = orderMap.approved.total;
+
+  res.render('admin/analytics', {
+    page: 'admin',
+    adminTitle: 'التحليلات والتقارير',
+    title: 'التحليلات | لوحة التحكم',
+    description: '',
+    totals: { users, paidUsers, lessonsCount, filesCount, quizzesCount, subjectsCount, attemptsCount, pendingOrders, approvedOrders },
+    days,
+    maxDay,
+    monthTotal,
+    quizStats,
+    subjectStats,
+    topStudents,
+    orderMap,
+    revenue,
+  });
+}));
+
+/* ------------------------------------------------------------------ */
+/*  Announcements — إعلانات تظهر شريطاً أعلى الموقع العام              */
+/* ------------------------------------------------------------------ */
+const TONES = ['info', 'success', 'warn'];
+
+router.get('/announcements', ah(async (req, res) => {
+  const announcements = await db.all('SELECT * FROM announcements ORDER BY created_at DESC');
+  res.render('admin/announcements', {
+    page: 'admin',
+    adminTitle: 'الإعلانات',
+    title: 'الإعلانات | لوحة التحكم',
+    description: '',
+    announcements,
+  });
+}));
+
+router.post('/announcements', verifyFormCsrf, ah(async (req, res) => {
+  const title = str(req.body.title, 120);
+  const body = str(req.body.body, 400);
+  const tone = TONES.includes(str(req.body.tone, 10)) ? str(req.body.tone, 10) : 'info';
+  const isActive = flag(req.body.is_active);
+  if (title.length < 2 || body.length < 2) return res.redirect('/admin/announcements?err=fields');
+  await db.run('INSERT INTO announcements (id, title, body, tone, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    newId(6),
+    title,
+    body,
+    tone,
+    isActive,
+    new Date().toISOString(),
+  ]);
+  return res.redirect('/admin/announcements?ok=created');
+}));
+
+router.post('/announcements/:id', verifyFormCsrf, ah(async (req, res) => {
+  const row = await db.get('SELECT * FROM announcements WHERE id = ?', [req.params.id]);
+  if (!row) return res.redirect('/admin/announcements?err=notfound');
+  const title = str(req.body.title, 120);
+  const body = str(req.body.body, 400);
+  const tone = TONES.includes(str(req.body.tone, 10)) ? str(req.body.tone, 10) : 'info';
+  const isActive = flag(req.body.is_active);
+  if (title.length < 2 || body.length < 2) return res.redirect('/admin/announcements?err=fields');
+  await db.run('UPDATE announcements SET title = ?, body = ?, tone = ?, is_active = ? WHERE id = ?', [title, body, tone, isActive, row.id]);
+  return res.redirect('/admin/announcements?ok=saved');
+}));
+
+router.post('/announcements/:id/delete', verifyFormCsrf, ah(async (req, res) => {
+  await db.run('DELETE FROM announcements WHERE id = ?', [req.params.id]);
+  return res.redirect('/admin/announcements?ok=deleted');
+}));
+
+/* ------------------------------------------------------------------ */
+/*  Activity log — سجل إجراءات المشرفين                                 */
+/* ------------------------------------------------------------------ */
+router.get('/activity', ah(async (req, res) => {
+  const pageNum = Math.max(1, int(req.query.page, 1));
+  const perPage = 40;
+  const total = Number((await db.get('SELECT COUNT(*) AS c FROM activity_log')).c || 0);
+  const rows = await db.all('SELECT * FROM activity_log ORDER BY created_at DESC LIMIT ? OFFSET ?', [perPage, (pageNum - 1) * perPage]);
+  res.render('admin/activity', {
+    page: 'admin',
+    adminTitle: 'سجل النشاط',
+    title: 'سجل النشاط | لوحة التحكم',
+    description: '',
+    rows,
+    pageNum,
+    pages: Math.max(1, Math.ceil(total / perPage)),
+    total,
+  });
 }));
 
 /* ------------------------------------------------------------------ */

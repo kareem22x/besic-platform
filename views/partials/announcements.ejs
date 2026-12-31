@@ -1,0 +1,16 @@
+<% if (typeof announcements !== 'undefined' && announcements && announcements.length) { %>
+  <div class="announce-stack" id="announce-stack">
+    <% announcements.forEach(function (a) { %>
+      <div class="announce announce-<%= a.tone === 'success' ? 'success' : a.tone === 'warn' ? 'warn' : 'info' %>" data-announce="<%= a.id %>" role="status">
+        <div class="container announce-inner">
+          <span class="announce-ico" aria-hidden="true"><%- icon(a.tone === 'success' ? 'check-circle' : a.tone === 'warn' ? 'alert' : 'message') %></span>
+          <div class="announce-text">
+            <b><%= a.title %></b>
+            <% if (a.body) { %><span><%= a.body %></span><% } %>
+          </div>
+          <button type="button" class="announce-close" data-announce-close aria-label="إغلاق الإعلان"><%- icon('x') %></button>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>

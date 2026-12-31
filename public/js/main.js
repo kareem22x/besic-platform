@@ -123,6 +123,25 @@
     }
   }, true);
 
+  /* ---------- شريط الإعلانات ---------- */
+  document.querySelectorAll('[data-announce]').forEach(function (el) {
+    var id = el.getAttribute('data-announce');
+    var key = 'besic-announce-' + id;
+    try {
+      if (localStorage.getItem(key) === '1') {
+        el.remove();
+        return;
+      }
+    } catch (e) {}
+    var btn = el.querySelector('[data-announce-close]');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        el.remove();
+        try { localStorage.setItem(key, '1'); } catch (e) {}
+      });
+    }
+  });
+
   /* ---------- التنبيهات ---------- */
   var stack = document.getElementById('toast-stack');
   var TOAST_ICONS = { info: 'info', success: 'check-circle', error: 'alert' };

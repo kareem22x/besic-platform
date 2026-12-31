@@ -290,6 +290,40 @@ ok(r.status === 403, 'non-admin gets 403 on /admin', r.status);
 r = await student2.req('/admin/students');
 ok(r.status === 403, 'non-admin gets 403 on /admin/students', r.status);
 
+console.log('\n== 14. Announcements, analytics, activity log, CSV export ==');
+await admin.req('/admin/announcements');
+r = await admin.req('/admin/announcements', { form: { _csrf: admin.csrf, title: 'إعلان اختبار', body: 'نص إعلان تجريبي يظهر أعلى الموقع', tone: 'info', is_active: '1' } });
+ok(r.status === 302 && /ok=created/.test(r.location || ''), 'create announcement', r.status + ' ' + r.location);
+r = await admin.req('/admin/announcements');
+const anId = (r.text.match(/action="\/admin\/announcements\/([a-f0-9]+)"/) || [])[1];
+ok(Boolean(anId), 'announcement listed with id');
+const guest3 = new Client();
+r = await guest3.req('/');
+ok(r.text.includes('إعلان اختبار') && r.text.includes('announce-info'), 'active announcement banner on public home');
+r = await admin.req('/admin/announcements/' + anId, { form: { _csrf: admin.csrf, title: 'إعلان اختبار', body: 'نص إعلان تجريبي يظهر أعلى الموقع', tone: 'info' } });
+ok(r.status === 302 && /ok=saved/.test(r.location || ''), 'update announcement (hide)');
+r = await guest3.req('/');
+ok(!r.text.includes('إعلان اختبار'), 'hidden announcement no longer shown');
+r = await admin.req('/admin/announcements/' + anId + '/delete', { form: { _csrf: admin.csrf } });
+ok(r.status === 302 && /ok=deleted/.test(r.location || ''), 'delete announcement');
+
+r = await admin.req('/admin/analytics');
+ok(r.status === 200 && r.text.includes('تسجيلات آخر 30 يوماً') && r.text.includes('أداء محاكيات الاختبار'), 'analytics page renders');
+ok(r.text.includes('أفضل الطلاب') && r.text.includes('ملخص الطلبات'), 'analytics sections render');
+
+await new Promise((res) => setTimeout(res, 300));
+r = await admin.req('/admin/activity');
+ok(r.status === 200 && r.text.includes('سجل النشاط'), 'activity log page renders');
+ok(r.text.includes('إضافة إعلان') && r.text.includes('كريم المشرف'), 'activity log recorded admin action');
+
+r = await admin.req('/admin/students/export');
+ok(r.status === 200 && /text\/csv/.test(r.headers ? r.headers['content-type'] || '' : '') || r.text.includes('الاسم,الجوال'), 'students CSV export');
+ok(r.text.includes('الباقة') && r.text.includes('طالب غير مشرف'), 'CSV contains students');
+
+r = await student2.req('/account');
+ok(r.status === 200 && r.text.includes('نسبة التقدم') && r.text.includes('إنجازاتك') && r.text.includes('نشاطك هذا الأسبوع'), 'student dashboard renders new panels');
+ok(r.text.includes('تقدمك الدراسي') && r.text.includes('باقتك الحالية'), 'student dashboard keeps core panels');
+
 console.log('\n========================================');
 console.log('PASS: ' + pass + '   FAIL: ' + fail);
 console.log('========================================');

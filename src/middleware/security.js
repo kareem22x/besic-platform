@@ -48,6 +48,14 @@ async function attachContext(req, res, next) {
     }
 
     res.locals.site = await getSettings();
+    res.locals.announcements = [];
+    if (!req.path.startsWith('/admin') && !req.path.startsWith('/api')) {
+      try {
+        res.locals.announcements = await db.all('SELECT * FROM announcements WHERE is_active = 1 ORDER BY created_at DESC LIMIT 2');
+      } catch (_) {
+        res.locals.announcements = [];
+      }
+    }
     next();
   } catch (err) {
     next(err);

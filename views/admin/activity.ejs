@@ -1,0 +1,36 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('clock') %> سجل النشاط <span class="count-pill"><%= formatNumber(total) %></span></h2>
+    <span class="muted small">آخر إجراءات المشرفين في لوحة التحكم</span>
+  </div>
+  <% if (rows.length === 0) { %>
+    <p class="muted small">لا توجد إجراءات مسجلة بعد. ستظهر هنا كل عملية إضافة أو تعديل أو حذف تقوم بها في اللوحة.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table activity-table">
+        <thead><tr><th>الإجراء</th><th>التفاصيل</th><th>المشرف</th><th>الوقت</th></tr></thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+            <tr>
+              <td><b><%= r.action %></b></td>
+              <td class="muted"><%= r.detail || '—' %></td>
+              <td><%= r.user_name || '—' %></td>
+              <td class="muted" title="<%= r.created_at %>"><%= formatDateTime(r.created_at) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (pages > 1) { %>
+      <div class="pagination">
+        <% if (pageNum > 1) { %><a class="btn btn-ghost btn-sm" href="/admin/activity?page=<%= pageNum - 1 %>">السابق</a><% } %>
+        <span class="muted small">صفحة <%= pageNum %> من <%= pages %></span>
+        <% if (pageNum < pages) { %><a class="btn btn-ghost btn-sm" href="/admin/activity?page=<%= pageNum + 1 %>">التالي</a><% } %>
+      </div>
+    <% } %>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

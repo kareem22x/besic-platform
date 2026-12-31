@@ -1,0 +1,94 @@
+<%- include('partials/top') %>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('plus') %> إضافة إعلان جديد</h2>
+    <span class="muted small">يظهر شريط الإعلان أعلى جميع صفحات الموقع العام</span>
+  </div>
+  <form method="post" action="/admin/announcements" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="an-title">عنوان الإعلان *</label>
+      <input class="input" id="an-title" name="title" maxlength="120" required placeholder="مثال: فتح باب التسجيل في الدفعة الجديدة">
+    </div>
+    <div class="field">
+      <label for="an-tone">نوع التنبيه</label>
+      <select class="input" id="an-tone" name="tone">
+        <option value="info">معلومة (أزرق)</option>
+        <option value="success">إنجاز / تهانٍ (أخضر)</option>
+        <option value="warn">تنبيه مهم (ذهبي)</option>
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="an-body">نص الإعلان *</label>
+      <input class="input" id="an-body" name="body" maxlength="400" required placeholder="اكتب نصاً قصيراً وواضحاً يظهر بجانب العنوان">
+    </div>
+    <div class="field">
+      <label class="check-row"><input type="checkbox" name="is_active" value="1" checked> نشر الإعلان الآن</label>
+    </div>
+    <div class="field field-end">
+      <button type="submit" class="btn btn-primary"><%- icon('plus', 'icon icon-sm') %> إضافة الإعلان</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><%- icon('message') %> الإعلانات <span class="count-pill"><%= announcements.length %></span></h2>
+  </div>
+  <% if (announcements.length === 0) { %>
+    <p class="muted small">لا توجد إعلانات بعد. أضف أول إعلان من النموذج أعلاه وسيظهر فوراً أعلى الموقع.</p>
+  <% } else { %>
+    <div class="entity-list">
+      <% announcements.forEach((a) => { %>
+        <details class="entity-item">
+          <summary>
+            <span class="entity-main">
+              <b><%= a.title %></b>
+              <small><%= a.body.slice(0, 90) %><%= a.body.length > 90 ? '…' : '' %></small>
+            </span>
+            <span class="badge <%= a.tone === 'success' ? 'badge-success' : a.tone === 'warn' ? 'badge-gold' : 'badge-info' %>"><%= a.tone === 'success' ? 'إنجاز' : a.tone === 'warn' ? 'تنبيه' : 'معلومة' %></span>
+            <span class="badge <%= a.is_active ? 'badge-success' : '' %>"><%= a.is_active ? 'منشور' : 'مخفي' %></span>
+            <span class="entity-caret"><%- icon('chevron-down', 'icon icon-sm') %></span>
+          </summary>
+          <div class="entity-body">
+            <form method="post" action="/admin/announcements/<%= a.id %>" class="form-grid">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="field">
+                <label>العنوان</label>
+                <input class="input" name="title" value="<%= a.title %>" maxlength="120" required>
+              </div>
+              <div class="field">
+                <label>النوع</label>
+                <select class="input" name="tone">
+                  <option value="info" <%= a.tone === 'info' ? 'selected' : '' %>>معلومة</option>
+                  <option value="success" <%= a.tone === 'success' ? 'selected' : '' %>>إنجاز / تهانٍ</option>
+                  <option value="warn" <%= a.tone === 'warn' ? 'selected' : '' %>>تنبيه مهم</option>
+                </select>
+              </div>
+              <div class="field field-wide">
+                <label>النص</label>
+                <input class="input" name="body" value="<%= a.body %>" maxlength="400" required>
+              </div>
+              <div class="field">
+                <label class="check-row"><input type="checkbox" name="is_active" value="1" <%= a.is_active ? 'checked' : '' %>> منشور على الموقع</label>
+              </div>
+              <div class="field field-end">
+                <button type="submit" class="btn btn-primary btn-sm"><%- icon('save', 'icon icon-sm') %> حفظ التعديلات</button>
+              </div>
+            </form>
+            <div class="entity-links">
+              <form method="post" action="/admin/announcements/<%= a.id %>/delete" data-confirm="حذف الإعلان «<%= a.title %>»؟" class="entity-delete">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger btn-xs"><%- icon('trash', 'icon icon-xs') %> حذف الإعلان</button>
+              </form>
+            </div>
+            <p class="muted small mt-1">أُنشئ: <%= formatDateTime(a.created_at) %></p>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/bottom') %>

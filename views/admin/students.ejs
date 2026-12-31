@@ -45,6 +45,7 @@
       <input class="input" type="search" name="q" value="<%= q %>" placeholder="ابحث بالاسم أو الجوال أو تلجرام...">
       <button type="submit" class="btn btn-outline btn-sm"><%- icon('search', 'icon icon-sm') %> بحث</button>
       <% if (q) { %><a href="/admin/students" class="btn btn-ghost btn-sm">مسح</a><% } %>
+      <a href="/admin/students/export" class="btn btn-outline btn-sm" title="تنزيل قائمة الطلاب بصيغة CSV"><%- icon('download', 'icon icon-sm') %> تصدير CSV</a>
     </form>
   </div>
 

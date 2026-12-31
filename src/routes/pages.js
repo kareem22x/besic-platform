@@ -338,7 +338,7 @@ router.get('/login', noStore, (req, res) => {
 /* ------------------------------------------------------------------ */
 router.get('/account', noStore, requirePageAuth, ah(async (req, res) => {
   const userId = req.user.id;
-  const [done, allLessons, attempts, orders, review, plan] = await Promise.all([
+  const [done, allLessons, attempts, orders, review, plan, subjectRows, progTimes, attemptTimes] = await Promise.all([
     completedLessonIds(userId),
     db.all('SELECT * FROM lessons WHERE is_published = 1 ORDER BY sort_order, created_at'),
     db.all('SELECT * FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 10', [userId]),
@@ -349,6 +349,15 @@ router.get('/account', noStore, requirePageAuth, ah(async (req, res) => {
     ),
     db.get('SELECT * FROM reviews WHERE user_id = ?', [userId]),
     db.get('SELECT name FROM plans WHERE code = ?', [req.user.effectivePlan]),
+    db.all(
+      `SELECT s.id, s.title, s.icon, s.color,
+         (SELECT COUNT(*) FROM lessons l WHERE l.subject_id = s.id AND l.is_published = 1) AS total,
+         (SELECT COUNT(*) FROM lessons l JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ? WHERE l.subject_id = s.id AND l.is_published = 1) AS done
+       FROM subjects s ORDER BY s.sort_order, s.created_at`,
+      [userId]
+    ),
+    db.all('SELECT completed_at AS t FROM lesson_progress WHERE user_id = ?', [userId]),
+    db.all('SELECT finished_at AS t FROM quiz_attempts WHERE user_id = ? AND finished_at IS NOT NULL', [userId]),
   ]);
 
   const lessons = decorateLessons(allLessons, req.user, done);
@@ -356,6 +365,73 @@ router.get('/account', noStore, requirePageAuth, ah(async (req, res) => {
     ...a,
     percent: a.total ? Math.round((a.score / a.total) * 100) : 0,
   }));
+  const percents = attempts.map((a) => (a.total ? Math.round((a.score / a.total) * 100) : 0));
+  const activity = {
+    attempts: percents.length,
+    avg: percents.length ? Math.round(percents.reduce((s, v) => s + v, 0) / percents.length) : 0,
+    best: percents.length ? Math.max(...percents) : 0,
+  };
+
+  // تقدم كل مادة
+  const subjectsProgress = subjectRows
+    .map((s) => {
+      const total = Number(s.total || 0);
+      const doneCount = Number(s.done || 0);
+      return {
+        id: s.id,
+        title: s.title,
+        icon: s.icon || 'book-open',
+        color: s.color || '#0E4C5E',
+        total,
+        done: doneCount,
+        percent: total ? Math.round((doneCount / total) * 100) : 0,
+      };
+    })
+    .filter((s) => s.total > 0);
+
+  // الدرس التالي المقترح: أول درس غير مكتمل ومتاح
+  const nextLesson = lessons.find((l) => !l.completed && !l.locked) || lessons.find((l) => !l.completed) || null;
+  if (nextLesson) {
+    const subjRow = nextLesson.subject_id ? await db.get('SELECT title FROM subjects WHERE id = ?', [nextLesson.subject_id]) : null;
+    nextLesson.subjectTitle = subjRow ? subjRow.title : '';
+  }
+
+  // نشاط آخر 7 أيام (إكمال دروس + محاولات محاكيات)
+  const weekStart = new Date();
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const weekKeys = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i);
+    weekKeys.push({
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+      label: ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'][d.getDay()],
+      count: 0,
+    });
+  }
+  const keyOf = (v) => {
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  for (const row of [...progTimes, ...attemptTimes]) {
+    const k = keyOf(row.t);
+    const slot = weekKeys.find((d) => d.key === k);
+    if (slot) slot.count += 1;
+  }
+  const weekMax = Math.max(1, ...weekKeys.map((d) => d.count));
+  const weekTotal = weekKeys.reduce((s, d) => s + d.count, 0);
+  const weekBars = weekKeys.map((d) => ({ label: d.label, count: d.count, height: Math.round((d.count / weekMax) * 100) }));
+
+  // الإنجازات
+  const achievements = [
+    { key: 'first-lesson', icon: 'book-open', title: 'أول خطوة', desc: 'أكملت أول درس', earned: progressDoneCount(done, allLessons) >= 1 },
+    { key: 'five-lessons', icon: 'layers', title: 'مثابر', desc: 'أكملت 5 دروس', earned: progressDoneCount(done, allLessons) >= 5 },
+    { key: 'first-quiz', icon: 'zap', title: 'أول محاكي', desc: 'خضت أول محاكي اختبار', earned: percents.length >= 1 },
+    { key: 'high-score', icon: 'award', title: 'متفوق', desc: 'حصلت على 80% أو أكثر', earned: activity.best >= 80 },
+    { key: 'review', icon: 'star', title: 'صوتك مسموع', desc: 'قيّمت المنصة', earned: Boolean(review) },
+    { key: 'subscriber', icon: 'badge-check', title: 'مشترك', desc: 'فعّلت باقة مدفوعة', earned: Boolean(req.user.isPaid) },
+  ];
 
   res.render('account', {
     page: 'account',
@@ -367,11 +443,23 @@ router.get('/account', noStore, requirePageAuth, ah(async (req, res) => {
     orders,
     review,
     progress: await progressStats(userId),
+    subjectsProgress,
+    nextLesson,
+    activity,
+    weekBars,
+    weekTotal,
+    achievements,
     linked: ['telegram', 'phone'].includes(req.query.linked) ? req.query.linked : '',
     maskedPhone: maskPhone(req.user.phone),
     planName: plan ? plan.name : req.user.effectivePlan === 'free' ? 'الباقة المجانية' : req.user.effectivePlan,
   });
 }));
+
+function progressDoneCount(done, allLessons) {
+  if (!done) return 0;
+  const ids = done instanceof Set ? done : new Set(done);
+  return allLessons.filter((l) => ids.has(l.id)).length;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Profile                                                            */

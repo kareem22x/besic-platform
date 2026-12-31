@@ -365,3 +365,33 @@
   .bar-label { font-size: 0.64rem; }
   .row-actions { flex-wrap: wrap; }
 }
+
+/* ---------- Quick actions & analytics ---------- */
+.quick-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+.qa-btn { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 700; font-size: 0.8rem; color: var(--text-2); text-decoration: none; transition: transform 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.16s; min-width: 0; }
+.qa-btn:hover { border-color: var(--brand-2); color: var(--brand-2); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.qa-ico { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--brand-soft); color: var(--brand-2); flex: none; }
+.qa-ico .icon { width: 16px; height: 16px; }
+.bars-30 { gap: 3px; height: 170px; }
+.bars-30 .bar-col { min-width: 0; }
+.bars-30 .bar-fill { min-height: 2px; border-radius: 4px 4px 0 0; }
+.bars-30 .bar-val { font-size: 0.55rem; }
+.bars-30 .bar-label { font-size: 0.55rem; height: 14px; white-space: nowrap; }
+.order-summary { display: flex; flex-direction: column; gap: 8px; }
+.os-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); font-size: 0.86rem; }
+.os-row b { margin-inline-start: auto; }
+.activity-table td { vertical-align: top; }
+.activity-table td:first-child { white-space: nowrap; }
+
+@media (max-width: 1080px) {
+  .quick-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bars-30 { height: 140px; gap: 2px; }
+  .bars-30 .bar-label { font-size: 0.5rem; }
+}
+
+.admin-cards.is-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .admin-cards.is-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .admin-cards.is-6 { grid-template-columns: repeat(2, 1fr); } }
