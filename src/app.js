@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
@@ -86,6 +87,16 @@ app.use(
 app.use(express.json({ limit: '32kb' }));
 app.use(express.urlencoded({ extended: false, limit: '800kb' }));
 app.use(sameOrigin);
+
+/* ---- Uploaded files served from the configured upload dir (works from /tmp on Vercel) ---- */
+app.get('/uploads/:name', (req, res, next) => {
+  const name = String(req.params.name || '');
+  if (!/^[a-f0-9]{8,64}\.[a-z0-9]{2,5}$/.test(name)) return next();
+  const file = path.join(config.uploadDir, name);
+  if (!fs.existsSync(file)) return next();
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(file);
+});
 
 /* ---- Health check & favicon ---- */
 app.get('/healthz', (req, res) => res.json({ ok: true, db: db.driver }));

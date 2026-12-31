@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { normalizeSaudiPhone } = require('./utils/phone');
@@ -76,7 +77,8 @@ const config = {
       return Boolean(this.url && this.serviceKey);
     },
   },
-  uploadDir: path.join(ROOT, 'public', 'uploads'),
+  // Vercel: the project folder is read-only, so uploads live in /tmp (served by /uploads/:name).
+  uploadDir: isVercel && !process.env.UPLOAD_DIR ? path.join(os.tmpdir(), 'besic-uploads') : path.join(ROOT, 'public', 'uploads'),
   uploadMaxBytes: Number(process.env.UPLOAD_MAX_MB || 4) * 1024 * 1024,
 
   sessionSecret,
